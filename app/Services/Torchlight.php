@@ -44,7 +44,7 @@ final class Torchlight
 
 		if( ! is_string( $token ) || $token === '' ) throw new RuntimeException( 'Torchlight token missing' );
 
-		$response = Http::withToken( $token )->acceptJson()->timeout( 30 )->post( 'https://api.torchlight.dev/highlight', [ 'blocks' => $blocks ] );
+		$response = Http::withToken( $token )->acceptJson()->timeout( 30 )->retry( 3, 1000, throw : false )->post( 'https://api.torchlight.dev/highlight', [ 'blocks' => $blocks ] );
 
 		if( ! $response->successful() )	throw new RuntimeException( "Torchlight API {$response->status()} : {$response->body()}" );
 

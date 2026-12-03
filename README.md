@@ -2,7 +2,7 @@
 
 Run the Laravel documentation examples directly in your browser.
 
-Laravel Snippets is a static rendering of the [Laravel PHP documentation](https://laravel.com/php/docs) and the [Laravel Rust documentation](https://laravel.com/rust/docs) where every PHP code block becomes a runnable snippet. It is built on top of [Kandelo](https://github.com/Automattic/kandelo), a POSIX-compatible kernel for WebAssembly. Kandelo boots inside a web worker, mounts an image that holds PHP 8.5 and a Laravel 13 bundle, and runs each snippet as a PHP process entirely in the browser. No server runs any code.
+Laravel Snippets is a static rendering of the [Laravel PHP documentation](https://laravel.com/php/docs), the [Laravel Rust documentation](https://laravel.com/rust/docs) and the [Laravel Go documentation](https://laravel.com/go/docs) where every PHP, Rust and Go code block becomes a runnable snippet. It is built on top of [Kandelo](https://github.com/Automattic/kandelo), a POSIX-compatible kernel for WebAssembly. Kandelo boots inside a web worker and mounts one image per language : PHP 8.5 with a Laravel 13 bundle runs each PHP snippet as a process, and the Laravel Rust and Laravel Go applications hold every block of their documentation already compiled. Everything runs entirely in the browser. No server runs any code.
 
 <br>
 
@@ -142,6 +142,7 @@ Please make sure to update tests as appropriate.
 
 - [Laravel](https://laravel.com) for the framework and documentation
 - [Kandelo](https://github.com/Automattic/kandelo) for the kernel and its PHP package
+- [WordPress Playground](https://github.com/WordPress/wordpress-playground) for PHP.wasm, which ran the first version of Laravel Snippets and inspired this one
 - [Claude](https://github.com/anthropics/claude-code) for the assistance
 -  [Capsules Codes](https://github.com/capsulescodes)
 
