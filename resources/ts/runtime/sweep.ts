@@ -1,12 +1,12 @@
 import { router } from '@inertiajs/vue3';
-import { rotateWorker, runPhp } from '@/runtime/php';
+import { rotateWorker, run } from '@/runtime/client';
 
 if( typeof window !== 'undefined' && import.meta.env.SWEEP )
 {
 	const sweepWindow = window as typeof window & {
 		inertiaVisit ? : ( url : string ) => Promise<void>;
 		rotateWorker ? : typeof rotateWorker;
-		runPhp ? : typeof runPhp;
+		run ? : typeof run;
 	};
 
 	sweepWindow.inertiaVisit = ( url : string ) => new Promise<void>( ( resolve, reject ) =>
@@ -18,5 +18,5 @@ if( typeof window !== 'undefined' && import.meta.env.SWEEP )
 	} );
 
 	sweepWindow.rotateWorker = rotateWorker;
-	sweepWindow.runPhp = runPhp;
+	sweepWindow.run = run;
 }

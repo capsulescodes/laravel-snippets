@@ -1,29 +1,37 @@
 <script setup lang="ts">
 
 import { onMounted, ref } from 'vue';
-import { ansiToHtml, buildHighlightedHtml, escapeHtml, getCaretLineCol, setCaretLineCol } from '@/runtime/highlight';
-import { onWorkerProgress, prewarmWorker, runPhp, runTokenize } from '@/runtime/php';
+import { ansiToHtml, buildHighlightedHtml, escapeHtml, getCaretLineCol, highlightOutput, setCaretLineCol } from '@/runtime/highlight';
+import { onWorkerProgress, prewarmWorker, run, runTokenize, type Language } from '@/runtime/client';
 
+
+interface Code
+{
+	theme : string;
+	style : string;
+	highlighted : string;
+}
 
 interface SnippetProps
 {
-	php : string;
-	highlighted : string;
+	language : string;
+	code ? : string;
+	codes : Code[];
 	preamble ? : string;
 }
 
 
 const props = defineProps<SnippetProps>();
 
+const outlineAttributes = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const copySVG = `<svg ${outlineAttributes}><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const checkSVG = `<svg ${outlineAttributes}><path d="M20 6 9 17l-5-5"/></svg>`;
+const playSVG = `<svg ${outlineAttributes}><polygon points="6 3 20 12 6 21 6 3"/></svg>`;
+const resetSVG = `<svg ${outlineAttributes}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+const spinnerSVG = `<svg ${outlineAttributes} class="animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
 
-const outlineAttributes = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const copySVG = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true" class="size-5"><path d="M6.2474 6.25033V2.91699H17.0807V13.7503H13.7474M13.7474 6.25033V17.0837H2.91406V6.25033H13.7474Z"/></svg>';
-const checkSVG = `<svg ${outlineAttributes} class="size-5"><path d="M20 6 9 17l-5-5"/></svg>`;
-const playSVG = `<svg ${outlineAttributes} class="h-[0.95rem] w-[0.95rem]"><polygon points="6 3 20 12 6 21 6 3"/></svg>`;
-const resetSVG = `<svg ${outlineAttributes} class="h-[0.95rem] w-[0.95rem]"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
-const spinnerSVG = `<svg ${outlineAttributes} class="h-[0.95rem] w-[0.95rem] origin-center animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
-
-const codeRef = ref<HTMLElement | null>( null );
+const codeRefs = ref<HTMLElement[]>( [] );
+const rootRef = ref<HTMLElement | null>( null );
 const running = ref( false );
 const mode = ref<'idle' | 'reset'>( 'idle' );
 const status = ref( '' );
@@ -34,9 +42,15 @@ let generation = 0;
 let debounceTimer : number | null = null;
 
 
+function visible() : HTMLElement | undefined
+{
+	return codeRefs.value.find( element => element.offsetParent !== null );
+}
+
+
 function readSource(): string
 {
-	const element = codeRef.value;
+	const element = visible();
 
 	if( ! element ) return '';
 
@@ -200,25 +214,22 @@ function buildExecutable() : string
 
 async function rehighlight() : Promise<void>
 {
-	const element = codeRef.value;
-
-	if( ! element ) return;
-
 	const gen = generation;
 
-	const source = readSource();
-
-	const reply = await runTokenize( source );
+	const reply = await runTokenize( readSource() );
 
 	if( gen !== generation ) return;
 
 	if( ! reply || !Array.isArray( reply.tokens ) ) return;
 
-	const caret = getCaretLineCol(element);
+	for( const element of codeRefs.value )
+	{
+		const caret = getCaretLineCol( element );
 
-	element.innerHTML = buildHighlightedHtml(reply.tokens);
+		element.innerHTML = buildHighlightedHtml( reply.tokens, element.dataset.theme ?? '' );
 
-	if( caret && document.activeElement === element ) setCaretLineCol( element, caret );
+		if( caret && document.activeElement === element ) setCaretLineCol( element, caret );
+	}
 }
 
 
@@ -244,7 +255,6 @@ async function execute() : Promise<void>
 	if( running.value ) return;
 
 	running.value = true;
-	outputHtml.value = '';
 
 	const unsubProgress = onWorkerProgress( progress => status.value = progress < 100 ? `${progress}%` : '' );
 
@@ -253,7 +263,7 @@ async function execute() : Promise<void>
 
 	try
 	{
-		const result = await runPhp(buildExecutable());
+		const result = await run( props.language as Language, props.language === 'php' ? buildExecutable() : props.code ?? '' );
 
 		const stdoutPlain = ( result.stdout ?? '').replace( /\x1b\[[0-9;]*m/g, '' ).trim();
 		const stderrPlain = ( result.stderr ?? '').replace( /\x1b\[[0-9;]*m/g, '' ).trim();
@@ -264,8 +274,8 @@ async function execute() : Promise<void>
 
 		const parts : string[] = [];
 
-		if( result.stdout ) parts.push( ansiToHtml( result.stdout ) );
-		if( result.stderr ) parts.push( `<span class="block text-[#ff7b72]">${escapeHtml( result.stderr )}</span>`, );
+		if( result.stdout ) parts.push( props.language === 'php' ? ansiToHtml( result.stdout ) : highlightOutput( result.stdout ) );
+		if( result.stderr ) parts.push( `<span class="block text-[#D32F2F] dark:text-[#ff7b72]">${escapeHtml( result.stderr )}</span>`, );
 
 		outputHtml.value = parts.join('\n') || '(no output)';
 
@@ -277,7 +287,7 @@ async function execute() : Promise<void>
 
 		console.error( '[laravel-snippet]', error );
 
-		outputHtml.value = `<span class="block text-[#ff7b72]">${escapeHtml(msg)}</span>`;
+		outputHtml.value = `<span class="block text-[#D32F2F] dark:text-[#ff7b72]">${escapeHtml(msg)}</span>`;
 
 		status.value = 'error';
 		signalHasStderr = true;
@@ -289,7 +299,7 @@ async function execute() : Promise<void>
 		running.value = false;
 		mode.value = 'reset';
 
-		codeRef.value?.dispatchEvent( new CustomEvent( 'laravel-snippet:complete', {
+		rootRef.value?.dispatchEvent( new CustomEvent( 'laravel-snippet:complete', {
 			bubbles : true,
 			detail: { status : status.value, output : signalOutput, hasStderr : signalHasStderr }
 		} ) );
@@ -323,63 +333,95 @@ async function copy() : Promise<void>
 
 onMounted( () =>
 {
-	const element = codeRef.value;
-
-	if( ! element ) return;
-
-	element.innerHTML = props.highlighted;
-
-	for( const number of element.querySelectorAll<HTMLElement>( '.line-number' ) )
+	for( const number of rootRef.value?.querySelectorAll<HTMLElement>( '.line-number' ) ?? [] )
 	{
-		number.setAttribute('contenteditable', 'false');
+		number.setAttribute( 'contenteditable', 'false' );
 	}
+
+	if( props.code === undefined ) return;
+
+	const language = props.language as Language;
 
 	const idle = ( window as Window & { requestIdleCallback ? : (callback : () => void, options ? : { timeout : number } ) => number } ).requestIdleCallback;
 
 	if( typeof idle === 'function' )
 	{
-		idle( () => prewarmWorker(), { timeout : 2000 } );
+		idle( () => prewarmWorker( language ), { timeout : 2000 } );
 	}
 	else
 	{
-		window.setTimeout( prewarmWorker, 200 );
+		window.setTimeout( () => prewarmWorker( language ), 200 );
 	}
 } );
 
 
-const preClasses = 'laravel-snippet-output relative z-1 m-0 max-h-[32em] overflow-x-auto border-t border-[#62605b40] px-5 py-6 font-[JetBrains_Mono,ui-monospace,SFMono-Regular,monospace] text-[13px] leading-[1.7] whitespace-pre text-[#BFC7D5]';
-
-const buttonClasses = 'inline-flex h-[1.9rem] w-[1.9rem] cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-white/55 hover:bg-white/8 hover:text-white/85';
+const buttonClasses = 'size-6 bg-white p-[5px] [&>svg]:size-full text-sand-light-11 hover:bg-sand-light-3 hover:text-sand-light-12 dark:bg-sand-dark-3 dark:text-sand-dark-11 dark:hover:bg-sand-dark-5 dark:hover:text-sand-dark-12';
 
 </script>
 
 <template>
-	<div class="code-block-wrapper relative">
 
-		<pre><code ref="codeRef" contenteditable="plaintext-only" v-bind:spellcheck="false" class="torchlight focus:outline-none" v-on:input="onInput" /><div v-if="outputHtml !== null" v-bind:class="preClasses" v-html="outputHtml" /></pre>
+	<div ref="rootRef">
 
-		<div class="absolute top-3 right-3 z-2 inline-flex items-center gap-[0.35rem]">
+		<div class="article-code-block group not-prose relative mt-4 mb-0 w-full max-w-full border border-sand-light-5 bg-white font-mono text-[13px] text-sand-light-12 shadow-[6px_6px_0_var(--figure-frame-shadow)] dark:border-sand-dark-5 dark:bg-sand-dark-3 dark:text-sand-dark-12">
 
-			<span class="laravel-snippet-status font-mono text-[0.7rem] whitespace-nowrap text-white/55">{{ status }}</span>
+			<div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
 
-			<button
-				type="button"
-				class="laravel-snippet-copy"
-				v-bind:class="[ buttonClasses, copied ? 'text-[#5fdd7c]!' : '']"
-				aria-label="Copy code"
-				v-on:click="copy"
-				v-html="copied ? checkSVG : copySVG"
-			/>
+				<span v-if="running && status" class="laravel-snippet-status text-[11px] whitespace-nowrap text-sand-light-9 dark:text-sand-dark-9">{{ status }}</span>
 
-			<button
-				type="button"
-				class="laravel-snippet-run"
-				v-bind:class="buttonClasses"
-				v-bind:aria-label="running ? 'Running snippet' : ( mode === 'reset' ? 'Clear output' : 'Run snippet' )"
-				v-bind:aria-busy="running"
-				v-on:click="mode === 'reset' ? reset() : execute()"
-				v-html="running ? spinnerSVG : ( mode === 'reset' ? resetSVG : playSVG )"
-			/>
+				<button
+					type="button"
+					title="Copy code"
+					aria-label="Copy code"
+					class="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+					v-bind:class="buttonClasses"
+					v-on:click="copy"
+					v-html="copied ? checkSVG : copySVG"
+				/>
+
+				<button
+					v-if="code !== undefined"
+					type="button"
+					class="laravel-snippet-run"
+					v-bind:class="buttonClasses"
+					v-bind:title="running ? 'Running snippet' : ( mode === 'reset' ? 'Clear output' : 'Run snippet' )"
+					v-bind:aria-label="running ? 'Running snippet' : ( mode === 'reset' ? 'Clear output' : 'Run snippet' )"
+					v-bind:aria-busy="running"
+					v-on:click="mode === 'reset' ? reset() : execute()"
+					v-html="running ? spinnerSVG : ( mode === 'reset' ? resetSVG : playSVG )"
+				/>
+
+			</div>
+
+			<div class="overflow-x-auto py-4 pr-4 pl-0 xl:pr-16 xl:pl-4 [&_code]:leading-[2] [&_pre]:!m-0 [&_pre]:!bg-transparent [&_pre]:!p-0">
+
+				<div>
+
+					<pre><code
+						v-for="item in codes"
+						v-bind:key="item.theme"
+						ref="codeRefs"
+						v-bind:data-theme="item.theme"
+						v-bind:data-lang="language"
+						v-bind:style="item.style"
+						v-bind:contenteditable="language === 'php' && code !== undefined ? 'plaintext-only' : 'false'"
+						v-bind:spellcheck="false"
+						class="torchlight focus:outline-none"
+						v-on:input="onInput"
+						v-html="item.highlighted"
+					/></pre>
+
+				</div>
+
+			</div>
+
+			<div v-if="outputHtml !== null" class="relative border-t border-sand-light-5 dark:border-sand-dark-5 dark:bg-sand-dark-2">
+
+				<span class="laravel-snippet-status absolute top-2.5 right-4 text-[11px] whitespace-nowrap text-sand-light-9 dark:text-sand-dark-9">{{ status }}</span>
+
+				<div class="laravel-snippet-output max-h-[32em] overflow-auto px-4 py-4 text-[13px] leading-[2] whitespace-pre" v-html="outputHtml" />
+
+			</div>
 
 		</div>
 

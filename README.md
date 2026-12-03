@@ -2,7 +2,7 @@
 
 Run the Laravel documentation examples directly in your browser.
 
-Laravel Snippets is a static rendering of the [Laravel 13.x documentation](https://laravel.com/docs/13.x) where every PHP code block becomes a runnable snippet. It is built on top of [PHP.wasm](https://github.com/WordPress/wordpress-playground), a WebAssembly build of PHP, through the [`@php-wasm/web`](https://www.npmjs.com/package/@php-wasm/web) package. PHP 8.5 boots inside a web worker, loads a Laravel 13 bundle, and executes each snippet entirely in the browser. No server runs any code.
+Laravel Snippets is a static rendering of the [Laravel PHP documentation](https://laravel.com/php/docs) and the [Laravel Rust documentation](https://laravel.com/rust/docs) where every PHP code block becomes a runnable snippet. It is built on top of [Kandelo](https://github.com/Automattic/kandelo), a POSIX-compatible kernel for WebAssembly. Kandelo boots inside a web worker, mounts an image that holds PHP 8.5 and a Laravel 13 bundle, and runs each snippet as a PHP process entirely in the browser. No server runs any code.
 
 <br>
 
@@ -10,12 +10,12 @@ Browse the documentation and run every example on [the live demo](https://capsul
 
 <br>
 
-[The report](https://capsulescodes.github.io/laravel-snippets/report) lists every snippet of the documentation and whether it currently runs to completion. Thanks to that report, it is possible to localize the Laravel examples that don't work as-is and report them programmatically.
+[The report](https://capsulescodes.github.io/laravel-snippets/php/report) lists every snippet of the documentation and whether it currently runs to completion. Thanks to that report, it is possible to localize the Laravel examples that don't work as-is and report them programmatically.
 
 <br>
 
 > [!NOTE]
-> Laravel Snippets is a demonstration of what PHP.wasm snippets can do, not an official Laravel resource. Many thanks to the Laravel team for their outstanding work and documentation.
+> Laravel Snippets is a demonstration of what Kandelo snippets can do, not an official Laravel resource. Many thanks to the Laravel team for their outstanding work and documentation.
 
 
 <br>
@@ -24,6 +24,7 @@ Browse the documentation and run every example on [the live demo](https://capsul
 
 1. [Installation](#installation)
 1. [How it works](#how-it-works)
+1. [Binaries](#binaries)
 1. [Auto-updating](#auto-updating)
 1. [Snippet report](#snippet-report)
 1. [Testing](#testing)
@@ -45,7 +46,21 @@ cd laravel-snippets
 
 <br>
 
-**2. Set up the project**
+**2. Clone Kandelo next to the project**
+
+```bash
+git clone https://github.com/Automattic/kandelo.git ../kandelo
+
+git -C ../kandelo checkout 30e7d7eef03864ee39b48c46b581c4491402d4f6
+
+npm install --omit=dev --ignore-scripts --prefix ../kandelo/host
+```
+
+- The snippet worker is bundled from the Kandelo host sources. `KANDELO_PATH` in the `.env` file points to that clone.
+
+<br>
+
+**3. Set up the project**
 
 ```bash
 composer setup
@@ -55,7 +70,7 @@ composer setup
 
 <br>
 
-**3. Start the development server**
+**4. Start the development server**
 
 ```bash
 composer dev
@@ -69,8 +84,21 @@ composer dev
 
 ## How it works
 
-- The upstream [`laravel/docs`](https://github.com/laravel/docs) markdown sources are rendered with [`league/commonmark`](https://commonmark.thephpleague.com) into an [Inertia](https://inertiajs.com) + [Vue](https://vuejs.org) application, styled with laravel.com's own compiled CSS.
-- A web worker bundled with [Vite](https://vite.dev) boots PHP 8.5 via [`@php-wasm/web`](https://www.npmjs.com/package/@php-wasm/web) and unzips a Laravel 13 framework bundle, so `Illuminate\Support\Collection`, `dump()`, `Lang::get()` and friends resolve inside every snippet.
+- The upstream [`laravel/docs`](https://github.com/laravel/docs) and [`laravel/rust-framework`](https://github.com/laravel/rust-framework) markdown sources are rendered with [`league/commonmark`](https://commonmark.thephpleague.com) into an [Inertia](https://inertiajs.com) + [Vue](https://vuejs.org) application, styled with laravel.com's own compiled CSS.
+- A web worker bundled with [Vite](https://vite.dev) boots [Kandelo](https://github.com/Automattic/kandelo) with an image that holds PHP 8.5 and a Laravel 13 framework bundle, so `Illuminate\Support\Collection`, `dump()`, `Lang::get()` and friends resolve inside every snippet.
+
+<br>
+
+## Binaries
+
+The `binaries` directory holds the Kandelo kernel and one image per language. Each image is the Kandelo root file system plus the runtime of the language : PHP 8.5 with the Laravel 13 bundle, or the Laravel Rust or Laravel Go application compiled with every block of its documentation.
+
+```bash
+php artisan bundle:build
+```
+
+- The command rebuilds the images from the `bundles` directory. It needs a Kandelo clone with its toolchains built.
+- The Rust and Go images hold the compiled blocks, so they have to be rebuilt when their documentation changes.
 
 <br>
 
@@ -78,15 +106,15 @@ composer dev
 
 Laravel Snippets follows the Laravel documentation, so it won't be outdated at one moment in time.
 
-- A scheduled workflow mirrors the upstream `laravel/docs` markdown sources every day.
-- A scheduled workflow fetches laravel.com's compiled CSS and fonts every day.
+- A scheduled workflow mirrors the upstream `laravel/docs` and `laravel/rust-framework` markdown sources every day.
+- A scheduled workflow fetches laravel.com's compiled CSS, fonts and favicons every day.
 - Each successful sync republishes the static site on GitHub Pages.
 
 <br>
 
 ## Snippet report
 
-[The report](https://capsulescodes.github.io/laravel-snippets/report) reflects the latest sweep : a workflow boots each prerendered documentation page in [Playwright](https://playwright.dev), runs every PHP snippet through the PHP.wasm worker and records whether it completes or fails.
+[The report](https://capsulescodes.github.io/laravel-snippets/php/report) reflects the latest sweep : a workflow boots each prerendered documentation page in [Playwright](https://playwright.dev), runs every PHP snippet through the Kandelo worker and records whether it completes or fails.
 
 - The sweep runs on a weekly schedule and whenever the snippet runtime or the markdown sources change.
 - Failing examples are localized per page and per snippet, making it possible to report them programmatically.
@@ -113,7 +141,7 @@ Please make sure to update tests as appropriate.
 ## Credits
 
 - [Laravel](https://laravel.com) for the framework and documentation
-- [WordPress Playground](https://github.com/WordPress/wordpress-playground) for PHP.wasm and [`@php-wasm/web`](https://www.npmjs.com/package/@php-wasm/web)
+- [Kandelo](https://github.com/Automattic/kandelo) for the kernel and its PHP package
 - [Claude](https://github.com/anthropics/claude-code) for the assistance
 -  [Capsules Codes](https://github.com/capsulescodes)
 

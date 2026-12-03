@@ -66,8 +66,6 @@ function apply( next : Preference ) : void
 	const root = document.documentElement;
 
 	root.setAttribute( 'data-theme', dark ? 'dark' : 'light' );
-
-	root.classList.toggle( 'dark', dark );
 }
 
 
@@ -116,7 +114,7 @@ onBeforeUnmount( () =>
 	<button
 		type="button"
 		v-bind:title="nextLabel[ preference ]"
-		class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+		class="flex size-8 items-center justify-center rounded-none text-sand-light-11 hover:bg-sand-light-3 hover:text-sand-light-12 max-md:hidden dark:text-sand-dark-11 dark:hover:bg-sand-dark-3 dark:hover:text-sand-dark-12 [&_svg]:size-4.5"
 		v-on:click="cycle"
 	>
 		<svg

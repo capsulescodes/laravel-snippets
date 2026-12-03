@@ -1,0 +1,56 @@
+--- a/internal/sqlite3_wrap/const_unix.go
++++ b/internal/sqlite3_wrap/const_unix.go
+@@ -1,4 +1,4 @@
+-//go:build unix && !solaris
++//go:build unix && !solaris && !kandelo
+ 
+ package sqlite3_wrap
+ 
+--- a/internal/sqlite3_wrap/mem_other.go
++++ b/internal/sqlite3_wrap/mem_other.go
+@@ -1,4 +1,4 @@
+-//go:build !unix && !windows
++//go:build (!unix && !windows) || kandelo
+ 
+ package sqlite3_wrap
+ 
+--- a/internal/sqlite3_wrap/mem_unix.go
++++ b/internal/sqlite3_wrap/mem_unix.go
+@@ -1,4 +1,4 @@
+-//go:build unix
++//go:build unix && !kandelo
+ 
+ package sqlite3_wrap
+ 
+--- a/internal/sqlite3_wrap/mmap_unix.go
++++ b/internal/sqlite3_wrap/mmap_unix.go
+@@ -1,4 +1,4 @@
+-//go:build unix
++//go:build unix && !kandelo
+ 
+ package sqlite3_wrap
+ 
+--- a/vfs/os_std.go
++++ b/vfs/os_std.go
+@@ -1,4 +1,4 @@
+-//go:build !unix
++//go:build !unix || kandelo
+ 
+ package vfs
+ 
+--- a/vfs/os_std_rw.go
++++ b/vfs/os_std_rw.go
+@@ -1,4 +1,4 @@
+-//go:build !unix && (!windows || sqlite3_dotlk)
++//go:build (!unix || kandelo) && (!windows || sqlite3_dotlk)
+ 
+ package vfs
+ 
+--- a/vfs/os_unix.go
++++ b/vfs/os_unix.go
+@@ -1,4 +1,4 @@
+-//go:build unix
++//go:build unix && !kandelo
+ 
+ package vfs
+ 

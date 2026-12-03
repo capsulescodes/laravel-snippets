@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const PROBE_CLASS = 'TestRotationProbe_xyz_321';
 
 
-test( 'php-wasm runtime rotation smoke', async ( { page } ) =>
+test( 'runtime rotation smoke', async ( { page } ) =>
 {
 	test.setTimeout( 3 * 60 * 1000 );
 
@@ -18,21 +18,21 @@ test( 'php-wasm runtime rotation smoke', async ( { page } ) =>
 
 	page.on( 'pageerror', error => console.log( '[browser pageerror]', error.message ) );
 
-	await page.goto( '/docs/13.x/queues', { waitUntil : 'domcontentloaded' } );
+	await page.goto( '/php/docs/13.x/queues', { waitUntil : 'domcontentloaded' } );
 
 	await page.waitForFunction(
-		() => typeof ( window as { rotateWorker ? : unknown } ).rotateWorker === 'function' && typeof ( window as { runPhp ? : unknown } ).runPhp === 'function',
+		() => typeof ( window as { rotateWorker ? : unknown } ).rotateWorker === 'function' && typeof ( window as { run ? : unknown } ).run === 'function',
 		null,
 		{ timeout : 60_000 }
 	);
 
 	const preRotate = await page.evaluate( async probeClass =>
 	{
-		const runPhp = ( window as unknown as { runPhp : ( code : string ) => Promise<{ stdout : string; stderr : string; exitCode : number; }> } ).runPhp;
+		const run = ( window as unknown as { run : ( language : string, code : string ) => Promise<{ stdout : string; stderr : string; exitCode : number; }> } ).run;
 
 		const now = performance.now();
 
-		const r = await runPhp( `class ${probeClass} {}\nvar_dump(class_exists("${probeClass}"));\nvar_dump(file_exists("/bundle/vendor/autoload.php"));` );
+		const r = await run( 'php', `class ${probeClass} {}\nvar_dump(class_exists("${probeClass}"));\nvar_dump(file_exists("/bundle/vendor/autoload.php"));` );
 
 		return { ...r, tRun: performance.now() - now };
 	},
@@ -50,7 +50,7 @@ test( 'php-wasm runtime rotation smoke', async ( { page } ) =>
 
 	const timings = await page.evaluate( async () =>
 	{
-		return await ( window as unknown as { rotateWorker: () => Promise<{ tCreate : number; tSwap : number; tTotal : number; error ? : { message : string }; }> } ).rotateWorker();
+		return await ( window as unknown as { rotateWorker: ( language : string ) => Promise<{ tCreate : number; tSwap : number; tTotal : number; error ? : { message : string }; }> } ).rotateWorker( 'php' );
 	} );
 
 	console.log( 'ROTATION timings:', JSON.stringify( timings, null, 2 ) );
@@ -59,11 +59,11 @@ test( 'php-wasm runtime rotation smoke', async ( { page } ) =>
 
 	const postRotate = await page.evaluate( async probeClass =>
 	{
-		const runPhp = ( window as unknown as { runPhp : ( code : string ) => Promise<{ stdout : string; stderr : string; exitCode : number; }> } ).runPhp;
+		const run = ( window as unknown as { run : ( language : string, code : string ) => Promise<{ stdout : string; stderr : string; exitCode : number; }> } ).run;
 
 		const now = performance.now();
 
-		const result = await runPhp( `var_dump(class_exists("${probeClass}"));\nvar_dump(file_exists("/bundle/vendor/autoload.php"));` );
+		const result = await run( 'php', `var_dump(class_exists("${probeClass}"));\nvar_dump(file_exists("/bundle/vendor/autoload.php"));` );
 
 		return { ...result, tRun : performance.now() - now };
 	},

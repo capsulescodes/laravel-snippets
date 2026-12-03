@@ -1,11 +1,20 @@
-import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig( {
+
+export default defineConfig( ( { mode } ) => ( {
 	base : './',
 	publicDir : false,
-	assetsInclude : [ /\.dat$/ ],
 	resolve : {
-		alias : [ { find : /\.wasm$/, replacement : '.wasm?url' } ]
+		alias : [
+			{ find : '@kandelo', replacement : resolve( loadEnv( mode, process.cwd(), 'KANDELO_' ).KANDELO_PATH ) },
+			{ find : /^@kernel-wasm/, replacement : resolve( 'binaries/kernel.wasm' ) },
+			{ find : /^@rootfs-vfs/, replacement : resolve( 'binaries/php.vfs.zst' ) },
+			{ find : /^@image-(\w+)/, replacement : `${resolve( 'binaries' )}/$1.vfs.zst` }
+		]
+	},
+	worker : {
+		format : 'es'
 	},
 	build : {
 		outDir : 'public/snippet-worker',
@@ -15,17 +24,7 @@ export default defineConfig( {
 			input : 'resources/ts/runtime/worker.ts',
 			output : {
 				entryFileNames : 'index.js'
-			},
-			external : [
-				'worker_threads',
-				'@php-wasm/web-5-2',
-				'@php-wasm/web-7-4',
-				'@php-wasm/web-8-0',
-				'@php-wasm/web-8-1',
-				'@php-wasm/web-8-2',
-				'@php-wasm/web-8-3',
-				'@php-wasm/web-8-4'
-			]
+			}
 		}
 	}
-} );
+} ) );

@@ -15,21 +15,28 @@ final class SyncDocsCommand extends Command
 {
 	protected $signature = 'sync:docs';
 
-	protected $description = 'Refresh resources/markdown/13.x from the upstream laravel/docs 13.x branch';
-
-	private const UPSTREAM_REPO = 'laravel/docs';
-
-	private const UPSTREAM_BRANCH = '13.x';
+	protected $description = 'Refresh resources/markdown from the upstream Laravel documentation of each language';
 
 
 	public function handle() : int
 	{
-		$markdownDir = resource_path( 'markdown/13.x' );
+		$statuses = array_map( fn( array $docs ) => $this->sync( $docs ), config( 'docs.languages' ) );
+
+		return in_array( self::FAILURE, $statuses, true ) ? self::FAILURE : self::SUCCESS;
+	}
+
+
+	private function sync( array $docs ) : int
+	{
+		$markdownDir = $docs[ 'root' ];
 
 		File::ensureDirectoryExists( $markdownDir );
 
-		$treesUrl = 'https://api.github.com/repos/' . self::UPSTREAM_REPO . '/git/trees/' . self::UPSTREAM_BRANCH;
-		$rawBase = 'https://raw.githubusercontent.com/' . self::UPSTREAM_REPO . '/' . self::UPSTREAM_BRANCH;
+		$tree = $docs[ 'directory' ] ? "{$docs[ 'branch' ]}:{$docs[ 'directory' ]}" : $docs[ 'branch' ];
+		$directory = $docs[ 'directory' ] ? "/{$docs[ 'directory' ]}" : '';
+
+		$treesUrl = "https://api.github.com/repos/{$docs[ 'repository' ]}/git/trees/{$tree}";
+		$rawBase = "https://raw.githubusercontent.com/{$docs[ 'repository' ]}/{$docs[ 'branch' ]}{$directory}";
 
 		$headers = [
 			'User-Agent' => 'laravel-snippets-sync-docs',
@@ -44,7 +51,7 @@ final class SyncDocsCommand extends Command
 
 		if( ! $treeRes->successful() )
 		{
-			$this->warn( "[ sync-docs ] trees API failed (HTTP {$treeRes->status()}); keeping existing corpus" );
+			$this->warn( "[ sync-docs ] {$docs[ 'repository' ]} : trees API failed (HTTP {$treeRes->status()}); keeping existing corpus" );
 
 			return self::SUCCESS;
 		}
@@ -53,7 +60,7 @@ final class SyncDocsCommand extends Command
 
 		if( $tree[ 'truncated' ] ?? false )
 		{
-			$this->warn( '[ sync-docs ] trees API returned truncated=true — partial corpus, aborting' );
+			$this->warn( "[ sync-docs ] {$docs[ 'repository' ]} : trees API returned truncated=true — partial corpus, aborting" );
 
 			return self::FAILURE;
 		}
@@ -76,7 +83,7 @@ final class SyncDocsCommand extends Command
 		{
 			if( $attempt > 1 )
 			{
-				$this->warn( "[ sync-docs ] retrying {$pending->count()} failed fetches [ attempt {$attempt} ]" );
+				$this->warn( "[ sync-docs ] {$docs[ 'repository' ]} : retrying {$pending->count()} failed fetches [ attempt {$attempt} ]" );
 
 				sleep( $attempt * 5 );
 			}
@@ -120,7 +127,7 @@ final class SyncDocsCommand extends Command
 			{
 				$failed++;
 
-				$this->warn( "[ sync-docs ] fetch failed after retries: {$name}" );
+				$this->warn( "[ sync-docs ] {$docs[ 'repository' ]} : fetch failed after retries: {$name}" );
 
 				continue;
 			}
@@ -151,21 +158,21 @@ final class SyncDocsCommand extends Command
 			{
 				$updated++;
 
-				$this->info( "[ sync-docs ] updated: {$name} ({$kb} KB)" );
+				$this->info( "[ sync-docs ] {$docs[ 'repository' ]} : updated: {$name} ({$kb} KB)" );
 			}
 			else
 			{
 				$added++;
 
-				$this->info( "[ sync-docs ] added: {$name} ({$kb} KB)" );
+				$this->info( "[ sync-docs ] {$docs[ 'repository' ]} : added: {$name} ({$kb} KB)" );
 			}
 		}
 
-		$this->info( "[ sync-docs ] {$updated} updated, {$added} added, {$unchanged} unchanged, {$missing} missing-upstream, {$failed} failed (corpus: {$toFetch->count()})" );
+		$this->info( "[ sync-docs ] {$docs[ 'repository' ]} : {$updated} updated, {$added} added, {$unchanged} unchanged, {$missing} missing-upstream, {$failed} failed (corpus: {$toFetch->count()})" );
 
 		if( $failed > 0 )
 		{
-			$this->error( "[ sync-docs ] {$failed} pages could not be fetched — refusing to leave a partial corpus" );
+			$this->error( "[ sync-docs ] {$docs[ 'repository' ]} : {$failed} pages could not be fetched — refusing to leave a partial corpus" );
 
 			return self::FAILURE;
 		}

@@ -68,6 +68,18 @@ jobs :
           cache : npm
           cache-dependency-path : package.json
 
+      - name : Checkout Kandelo host
+        uses : actions/checkout@v5
+        with :
+          repository : Automattic/kandelo
+          ref : 30e7d7eef03864ee39b48c46b581c4491402d4f6
+          path : kandelo
+          sparse-checkout : host
+
+      - name : Kandelo host install
+        working-directory : kandelo/host
+        run : npm install --omit=dev --ignore-scripts
+
       - name : Composer install
         run : composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 
@@ -79,6 +91,7 @@ jobs :
           TORCHLIGHT_TOKEN: ${{ secrets.TORCHLIGHT_TOKEN }}
         run : |
           cp .env.example .env
+          sed -i 's|^KANDELO_PATH=.*|KANDELO_PATH=kandelo|' .env
           sed -i 's|^ASSET_URL=.*|ASSET_URL=/laravel-snippets|' .env
           sed -i "s|^TORCHLIGHT_TOKEN=.*|TORCHLIGHT_TOKEN=${TORCHLIGHT_TOKEN}|" .env
           php artisan key:generate
@@ -139,7 +152,7 @@ jobs :
           GH_TOKEN: ${{ github.token }}
         run : |
           set -e
-          mkdir -p resources/markdown/13.x
+          mkdir -p resources/markdown
           LATEST_RUN_ID=$(gh run list \
             --workflow=sync-docs.yml \
             --status=success \
@@ -154,24 +167,17 @@ jobs :
                 --name laravel-docs-markdown \
                 --dir "$TMPDIR" \
                 --repo "$GITHUB_REPOSITORY"; then
-              cp -fR "$TMPDIR"/. resources/markdown/13.x/
+              cp -fR "$TMPDIR"/. resources/markdown/
             fi
           fi
-          if [ -z "$(ls resources/markdown/13.x/*.md 2>/dev/null)" ]; then
+          if [ -z "$(ls resources/markdown/php/13.x/*.md 2>/dev/null)" ]; then
             echo "No markdown artifact available — fetching the corpus from upstream via sync:docs."
             php artisan sync:docs
           fi
-          if [ -z "$(ls resources/markdown/13.x/*.md 2>/dev/null)" ]; then
+          if [ -z "$(ls resources/markdown/php/13.x/*.md 2>/dev/null)" ]; then
             echo "::error::No markdown corpus available — refusing to build an empty site."
             exit 1
           fi
-
-      - name : Prepare bundle environment
-        working-directory : bundle
-        run : |
-          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
-          cp .env.example .env
-          php artisan key:generate
 
       - name : Build static site
         run : php artisan page:deploy

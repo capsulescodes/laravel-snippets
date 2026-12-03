@@ -16,7 +16,7 @@ final class SyncAssetsCommand extends Command
 {
 	protected $signature = 'sync:assets';
 
-	protected $description = 'Mirror laravel docs CSS and every asset it references into public directory';
+	protected $description = 'Mirror laravel docs CSS, every asset it references and the favicons into public directory';
 
 
 	public function handle() : int
@@ -24,14 +24,16 @@ final class SyncAssetsCommand extends Command
 		$cssOut = public_path( 'laravel-docs.css' );
 		$assetsOut = public_path( 'laravel-docs-assets' );
 
-		$cssUrl = $this->fetchLaravelDocsCssHref();
+		$page = $this->fetchLaravelDocsPage();
 
-		if( $cssUrl === null )
+		if( $page === null || ! preg_match( '#https://laravel\.com/build/assets/app-[A-Za-z0-9_-]+\.css#', $page, $match ) )
 		{
 			$this->warn( '[ sync-assets ] no live CSS URL; keeping existing files' );
 
 			return self::SUCCESS;
 		}
+
+		$cssUrl = $match[ 0 ];
 
 		$cssRes = Http::get( $cssUrl );
 
@@ -49,9 +51,13 @@ final class SyncAssetsCommand extends Command
 
 		preg_match_all( '#/build/assets/([A-Za-z0-9._-]+)#', $rawCss, $matches );
 
-		$downloads = array_values( array_unique( $matches[ 1 ] ) );
+		$downloads = array_fill_keys( array_unique( $matches[ 1 ] ), 'build/assets' );
 
 		if( count( $downloads ) === 0 ) $this->warn( '[ sync-assets ] no /build/assets/ references found in CSS' );
+
+		preg_match_all( '#/img/favicon/([A-Za-z0-9._-]+\.(?:png|svg|ico))#', $page, $matches );
+
+		$downloads += array_fill_keys( array_unique( $matches[ 1 ] ), 'img/favicon' );
 
 		File::ensureDirectoryExists( $assetsOut );
 
@@ -64,9 +70,9 @@ final class SyncAssetsCommand extends Command
 
 		$this->info( "[ sync-assets ] wrote {$cssOut} ({$kb} KB) from {$cssUrl}" );
 
-		$responses = Http::pool( fn( Pool $pool ) => array_map( fn( string $name ) => $pool->as( $name )->timeout( 120 )->get( "{$origin}/build/assets/{$name}" ), $downloads ) );
+		$responses = Http::pool( fn( Pool $pool ) => array_map( fn( string $name, string $directory ) => $pool->as( $name )->timeout( 120 )->get( "{$origin}/{$directory}/{$name}" ), array_keys( $downloads ), $downloads ) );
 
-		foreach( $downloads as $name )
+		foreach( array_keys( $downloads ) as $name )
 		{
 			$response = $responses[ $name ];
 
@@ -90,24 +96,19 @@ final class SyncAssetsCommand extends Command
 	}
 
 
-	private function fetchLaravelDocsCssHref() : string | null
+	private function fetchLaravelDocsPage() : string | null
 	{
 		try
 		{
-			$response = Http::get( 'https://laravel.com/docs/13.x/collections' );
+			$response = Http::get( 'https://laravel.com/php/docs/13.x/collections' );
 
 			if( ! $response->successful() ) throw new RuntimeException( "HTTP {$response->status()}" );
 
-			if( ! preg_match( '#https://laravel\.com/build/assets/app-[A-Za-z0-9_-]+\.css#', $response->body(), $match ) )
-			{
-				throw new RuntimeException( 'no css href matched' );
-			}
-
-			return $match[ 0 ];
+			return $response->body();
 		}
 		catch( Throwable $error )
 		{
-			$this->warn( "[ sync-assets ] could not refresh laravel.com CSS href: {$error->getMessage()}" );
+			$this->warn( "[ sync-assets ] could not fetch the laravel.com docs page: {$error->getMessage()}" );
 
 			return null;
 		}

@@ -18,19 +18,17 @@ final class PageDeployCommand extends Command
 
 	protected $description = 'Build the production assets and write the fully static GitHub Pages site into dist/';
 
-	private const PRELOAD_TAGS =
-		'<link rel="preload" as="fetch" href="/laravel-snippets/laravel.zip">' .
-		'<link rel="preload" as="worker" href="/laravel-snippets/snippet-worker/index.js">';
+	private const PRELOAD_TAGS = '<link rel="preload" as="worker" href="/laravel-snippets/snippet-worker/index.js">';
 
 	private const ROOT_REDIRECT_HTML = <<<'HTML'
 		<!DOCTYPE html>
 		<html lang="en">
 		<head>
 			<meta charset="utf-8">
-			<title>Laravel 13.x docs (snippets)</title>
-			<script>location.replace("./docs/13.x/installation/");</script>
-			<meta http-equiv="refresh" content="0; url=./docs/13.x/installation/">
-			<link rel="canonical" href="./docs/13.x/installation/">
+			<title>Laravel docs (snippets)</title>
+			<script>location.replace("./php/docs/13.x/installation/");</script>
+			<meta http-equiv="refresh" content="0; url=./php/docs/13.x/installation/">
+			<link rel="canonical" href="./php/docs/13.x/installation/">
 		</head>
 		<body></body>
 		</html>
@@ -41,9 +39,9 @@ final class PageDeployCommand extends Command
 		<html lang="en">
 		<head>
 			<meta charset="utf-8">
-			<title>Laravel 13.x docs (snippets)</title>
-			<script>location.replace("/laravel-snippets/docs/13.x/installation/");</script>
-			<meta http-equiv="refresh" content="0; url=/laravel-snippets/docs/13.x/installation/">
+			<title>Laravel docs (snippets)</title>
+			<script>location.replace("/laravel-snippets/php/docs/13.x/installation/");</script>
+			<meta http-equiv="refresh" content="0; url=/laravel-snippets/php/docs/13.x/installation/">
 		</head>
 		<body></body>
 		</html>
@@ -81,28 +79,30 @@ final class PageDeployCommand extends Command
 
 		config( [ 'docs.css' => '/laravel-snippets/laravel-docs.css' ] );
 
-		$html = str_replace( '"url":"\/report"', '"url":"\/laravel-snippets\/report"', $this->render( '/report' ) );
+		$this->info( '[ page-deploy ] writing reports' );
 
-		File::put( "{$dist}/report.html", $html );
+		foreach( array_keys( config( 'docs.languages' ) ) as $language )
+		{
+			File::ensureDirectoryExists( "{$dist}/{$language}" );
 
-		$this->info( '[ page-deploy ] writing report data' );
+			File::put( "{$dist}/{$language}/report.html", str_replace( "\"url\":\"\\/{$language}\\/report\"", "\"url\":\"\\/laravel-snippets\\/{$language}\\/report\"", $this->render( "/{$language}/report" ) ) );
 
-		File::put( "{$dist}/data", $this->render( '/data' ) );
+			File::put( "{$dist}/{$language}/data", $this->render( "/{$language}/data" ) );
+		}
 
 		$this->info( '[ page-deploy ] enumerating docs pages' );
 
-		$slugs = collect( File::files( resource_path( 'markdown/13.x' ) ) )
+		$routes = collect( config( 'docs.languages' ) )->flatMap( fn( array $docs, string $language ) => collect( File::files( $docs[ 'root' ] ) )
 			->map( fn( $file ) => $file->getFilename() )
 			->filter( fn( $name ) => str_ends_with( $name, '.md' ) )
-			->map( fn( $name ) => substr( $name, 0, -3 ) )
+			->map( fn( $name ) => "{$language}/docs/{$docs[ 'version' ]}/" . substr( $name, 0, -3 ) )
 			->sort()
-			->values();
+			->values() );
 
-		$this->info( "[ page-deploy ] rendering {$slugs->count()} docs pages" );
+		$this->info( "[ page-deploy ] rendering {$routes->count()} docs pages" );
 
-		foreach( $slugs as $slug )
+		foreach( $routes as $route )
 		{
-			$route = "docs/13.x/{$slug}";
 
 			$this->info( "[ page-deploy ] fetching /{$route}" );
 
@@ -125,7 +125,7 @@ final class PageDeployCommand extends Command
 
 		File::copyDirectory( public_path( 'build' ), "{$dist}/build" );
 		File::copyDirectory( public_path( 'snippet-worker' ), "{$dist}/snippet-worker" );
-		File::copy( public_path( 'laravel.zip' ), "{$dist}/laravel.zip" );
+		File::copy( public_path( 'isolation.js' ), "{$dist}/isolation.js" );
 		File::copy( public_path( 'laravel-docs.css' ), "{$dist}/laravel-docs.css" );
 		File::copyDirectory( public_path( 'laravel-docs-assets' ), "{$dist}/laravel-docs-assets" );
 

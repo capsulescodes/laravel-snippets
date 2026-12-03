@@ -7,8 +7,8 @@ use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
 
 
-Route::get( '/report', [ ReportController::class, 'show' ] )->name( 'report' );
-Route::get( '/data', [ ReportController::class, 'data' ] )->name( 'data' );
-Route::get( '/docs/13.x/{page}', [ DocsController::class, 'show' ] )->where( 'page', '[a-z0-9\-]+' )->name( 'docs' );
+Route::get( '/{language}/report', [ ReportController::class, 'show' ] )->whereIn( 'language', array_keys( config( 'docs.languages' ) ) )->name( 'report' );
+Route::get( '/{language}/data', [ ReportController::class, 'data' ] )->whereIn( 'language', array_keys( config( 'docs.languages' ) ) )->name( 'data' );
+Route::get( '/{language}/docs/{version}/{page}', [ DocsController::class, 'show' ] )->whereIn( 'language', array_keys( config( 'docs.languages' ) ) )->where( 'page', '[a-z0-9\-]+' )->name( 'docs' );
 
-Route::fallback( fn() => redirect( '/docs/13.x/installation' ) );
+Route::fallback( fn() => redirect( '/php/docs/13.x/installation' ) );

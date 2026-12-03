@@ -1,0 +1,33 @@
+--- a/db/migrate.go
++++ b/db/migrate.go
+@@ -324,7 +324,7 @@
+ 
+ // migrationLock is the PostgreSQL advisory lock that Migrate holds: laravel
+ // in ASCII.
+-const migrationLock = 0x6c61726176656c
++const migrationLock int64 = 0x6c61726176656c
+ 
+ // lock takes the migration lock on a connection of its own, and returns the
+ // function that releases it. SQLite has no lock that outlives a transaction,
+--- a/laraveltest/database.go
++++ b/laraveltest/database.go
+@@ -502,7 +502,7 @@
+ 
+ // copyLock is the advisory lock that marks a copy as claimed: "laratest" in
+ // ASCII.
+-const copyLock = 0x6c61726174657374
++const copyLock int64 = 0x6c61726174657374
+ 
+ // A build records what built a copy of the test database, in the copy's
+ // laraveltest_build table: the test binary's package, a hash of the binary
+--- a/pagination/pagination.go
++++ b/pagination/pagination.go
+@@ -57,7 +57,7 @@
+ 
+ // maxPage is the last page a paginator reads. It keeps every page's offset
+ // within what a database takes, for any page size under two billion.
+-const maxPage = math.MaxUint32
++const maxPage = math.MaxInt32
+ 
+ // number returns the page number, from 1 to maxPage.
+ func (p Page) number() int {

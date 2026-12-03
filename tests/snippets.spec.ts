@@ -90,8 +90,11 @@ test.describe( 'classify', () =>
 const __filename = fileURLToPath( import.meta.url );
 const __dirname = dirname( __filename );
 
-const MARKDOWN_DIR = resolve( __dirname, '../resources/markdown/13.x' );
-const RESULTS_DIR = resolve( __dirname, 'results' );
+const VERSIONS : Record<string, string> = { php : '13.x', rust : '0.x', go : '0.x' };
+const LANGUAGE = process.env.SNIPPET_LANGUAGE ?? 'php';
+const DOCS_URL = `/${LANGUAGE}/docs/${VERSIONS[ LANGUAGE ]}`;
+const MARKDOWN_DIR = resolve( __dirname, `../resources/markdown/${LANGUAGE}/${VERSIONS[ LANGUAGE ]}` );
+const RESULTS_DIR = resolve( __dirname, 'results', LANGUAGE );
 
 const PAGE_LIMIT = process.env.SNIPPET_PAGE_LIMIT ? Number( process.env.SNIPPET_PAGE_LIMIT ) : undefined;
 const PER_PAGE_LIMIT = process.env.SNIPPET_LIMIT ? Number( process.env.SNIPPET_LIMIT ) : undefined;
@@ -140,7 +143,7 @@ for( let shard = 0; shard < PW_WORKERS; shard++ )
 
 			if( i === 0 )
 			{
-				await page.goto( `/docs/13.x/${slug}`, { waitUntil : 'domcontentloaded' } );
+				await page.goto( `${DOCS_URL}/${slug}`, { waitUntil : 'domcontentloaded' } );
 
 				await page.waitForFunction(
 					() =>
@@ -155,15 +158,16 @@ for( let shard = 0; shard < PW_WORKERS; shard++ )
 			}
 			else
 			{
-				await page.evaluate( target => ( window as unknown as { inertiaVisit : ( url : string ) => Promise<void>; } ).inertiaVisit( target ), `/docs/13.x/${slug}` );
+				await page.evaluate( target => ( window as unknown as { inertiaVisit : ( url : string ) => Promise<void>; } ).inertiaVisit( target ), `${DOCS_URL}/${slug}` );
 
-				await page.waitForURL( `**/docs/13.x/${slug}` );
+				await page.waitForURL( `**${DOCS_URL}/${slug}` );
 
-				const rotated = await page.evaluate( async () =>
+				const rotated = await page.evaluate( async language =>
 				{
-					const sweepWindow = window as unknown as { rotateWorker: () => Promise<{ tCreate : number; tSwap : number; tTotal : number; error ? : { message : string }; }> };
-					return sweepWindow.rotateWorker();
-				} );
+					const sweepWindow = window as unknown as { rotateWorker: ( language : string ) => Promise<{ tCreate : number; tSwap : number; tTotal : number; error ? : { message : string }; }> };
+					return sweepWindow.rotateWorker( language );
+				},
+				LANGUAGE );
 
 				if( rotated.error ) throw new Error( `Worker rotation failed before ${slug}: ${rotated.error.message}` );
 			}
@@ -243,7 +247,7 @@ for( let shard = 0; shard < PW_WORKERS; shard++ )
 					}
 				}
 
-				results.push( { page : slug, index : i, bucket, status, outputPreview } );
+				results.push( { page : `${LANGUAGE}/${slug}`, index : i, bucket, status, outputPreview } );
 			}
 
 			flush();

@@ -3,6 +3,9 @@
 import { computed, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import Header from '@/components/Header.vue';
+import Languages from '@/components/Languages.vue';
+import Versions from '@/components/Versions.vue';
+import { docsUrl } from '@/composables/url';
 
 
 type Bucket = | 'ran-ok' | 'ran-with-stderr' | 'ran-exit-nonzero' | 'worker-error' | 'no-output' | 'never-completed';
@@ -27,8 +30,19 @@ interface PerPageRow extends BucketCounts
 	total : number;
 }
 
+interface Language
+{
+	language : string;
+	version : string;
+	label : string;
+}
+
 interface ReportProps
 {
+	language : string;
+	version : string;
+	label : string;
+	languages : Language[];
 	available : boolean;
 	totals : BucketCounts;
 	perPageRows : PerPageRow[];
@@ -46,16 +60,9 @@ interface ReportData
 
 const maxRows = 1000;
 
-const sectionTitle = 'mb-3 text-xs font-semibold tracking-[0.08em] uppercase text-report-text-muted';
-const tableHeader = 'border-b border-report-border bg-report-bg-elevated px-3 py-2 text-left text-[11px] font-semibold tracking-[0.04em] uppercase select-none';
-const tableHeaderSortable = 'cursor-pointer hover:text-report-text-strong';
-const tableData = 'border-b border-report-border px-3 py-2 align-top';
-const tableDataNumber = 'text-right tabular-nums';
-const input = 'min-w-[180px] rounded-md border border-report-border bg-report-bg px-2.5 py-1.5 text-[13px] text-report-text focus:border-report-accent focus:outline-none';
-const pre = 'm-0 max-h-[360px] overflow-auto rounded border border-report-border bg-report-pre-bg px-3 py-2.5 font-mono text-xs leading-[1.45] whitespace-pre-wrap wrap-break-word text-report-pre-text';
-const detailLabel = 'mb-1 text-[11px] tracking-[0.08em] uppercase text-report-text-muted';
-const pill = 'inline-block rounded px-2 py-0.5 text-[11px] leading-[1.4] font-semibold';
-
+const LABEL_CLASS = 'font-mono text-[11px]/[normal] tracking-[0.06em] uppercase';
+const FIELD_CLASS = 'h-8 border border-report-line bg-transparent px-2.5 font-mono text-xs focus:border-report-muted focus:outline-none';
+const CODE_CLASS = 'm-0 max-h-90 overflow-auto border border-report-line bg-white p-4 font-mono text-[13px]/[1.7] whitespace-pre-wrap wrap-break-word dark:bg-sand-dark-2';
 
 const bucketTextClass : Record<Bucket, string> = {
 	'ran-ok' : 'text-report-ok',
@@ -66,13 +73,13 @@ const bucketTextClass : Record<Bucket, string> = {
 	'never-completed' : 'text-report-fail',
 };
 
-const bucketPillClass: Record<Bucket, string> = {
-	'ran-ok' : `${pill} bg-report-pill-ok-bg text-report-pill-ok-text`,
-	'ran-with-stderr' : `${pill} bg-report-pill-warn-bg text-report-pill-warn-text`,
-	'ran-exit-nonzero' : `${pill} bg-report-pill-fail-bg text-report-pill-fail-text`,
-	'worker-error' : `${pill} bg-report-pill-fail-strong-bg text-report-pill-fail-strong-text`,
-	'no-output' : `${pill} bg-report-pill-muted-bg text-report-pill-muted-text`,
-	'never-completed' : `${pill} bg-report-pill-fail-strong-bg text-report-pill-fail-strong-text`,
+const bucketDotClass : Record<Bucket, string> = {
+	'ran-ok' : 'bg-report-ok',
+	'ran-with-stderr' : 'bg-report-warn',
+	'ran-exit-nonzero' : 'bg-report-fail',
+	'worker-error' : 'bg-report-fail',
+	'no-output' : 'bg-report-muted',
+	'never-completed' : 'bg-report-fail',
 };
 
 
@@ -85,6 +92,7 @@ const results = ref<SnippetResult[]>( [] );
 const inputs = ref<Record<string, string[]>>( {} );
 const loading = ref( false );
 
+const tab = ref<'pages' | 'snippets'>( 'pages' );
 const selectedBucket = ref<'all' | Bucket>( 'all' );
 const page = ref<'all' | string>( 'all' );
 const text = ref( '' );
@@ -210,31 +218,17 @@ function sortArrow( key : SortKey ) : string
 }
 
 
-function tableHeaderClasses( key : SortKey ) : string[]
+function slug( name : string ) : string
 {
-	return [ tableHeader, tableHeaderSortable, sortKey.value === key ? 'text-report-text-strong' : 'text-report-text-muted' ];
+	return name.slice( props.language.length + 1 );
 }
 
 
-function clickBucketCard( key : 'all' | Bucket )
+function filter( bucket : 'all' | Bucket, name : string ) : void
 {
-	selectedBucket.value = key;
-}
-
-
-function clickPageLink( link : string )
-{
-	page.value = link;
-
-	scrollToSnippets();
-}
-
-
-function scrollToSnippets()
-{
-	const element = document.getElementById( 'snippet-table-anchor' );
-
-	element?.scrollIntoView( { behavior : 'smooth', block : 'start' } );
+	selectedBucket.value = bucket;
+	page.value = name;
+	tab.value = 'snippets';
 }
 
 
@@ -297,151 +291,144 @@ onMounted( async () =>
 
 <template>
 
-	<Head title="Snippets report — Laravel 13.x" />
+	<Head v-bind:title="`Snippets report | Laravel ${label} ${version}`" />
 
-	<Header title="Snippets report" />
+	<div class="docs-page docs-page-with-tabs min-h-screen bg-white font-sans text-ink antialiased dark:bg-sand-dark-1 dark:[--color-laravel-red:var(--color-laravel-red-dark-9)]">
 
-	<div class="mx-auto max-w-350 border-l border-neutral-200 dark:border-neutral-700">
+		<Header v-bind:language="language" v-bind:version="version" />
 
-		<div class="px-4 xl:px-16">
+		<div class="sticky top-12 z-30 h-11 border-b border-rule bg-white md:top-16 dark:bg-sand-dark-1">
 
-			<main class="py-10">
+			<div class="flex h-full items-center gap-1.5 px-(--laravel-content-padding) sm:gap-2 lg:px-8">
 
-				<div v-if="! available" class="rounded-lg border border-report-border bg-report-bg-elevated p-6 text-sm text-report-text">
+				<Languages report v-bind:current="language" v-bind:languages="languages" class="max-sm:-ml-2 sm:-ml-2.5" />
 
-					<p class="m-0 font-semibold">No sweep results yet.</p>
+				<span aria-hidden="true" class="h-4 w-px shrink-0 bg-sand-light-6 max-lg:hidden dark:bg-sand-dark-6" />
 
-					<p class="m-0 mt-1">
+				<Versions v-bind:version="version" class="max-lg:-mr-1.5 max-lg:ml-auto" />
 
-						Run the Playwright sweep and then
+			</div>
 
-						<code class="rounded bg-[rgba(120,120,120,0.18)] px-1 text-[13px]">php artisan report:merge</code> to populate
+		</div>
 
-						<code class="rounded bg-[rgba(120,120,120,0.18)] px-1 text-[13px]">tests/report.json</code>.
+		<div class="mx-auto w-full max-w-[72rem] px-(--laravel-content-padding) pt-10 pb-24 lg:px-14 lg:pt-14">
 
-					</p>
+			<section class="docs_main">
 
-				</div>
+				<div class="mb-4 text-sand-light-9 dark:text-sand-dark-9" v-bind:class="LABEL_CLASS">Laravel {{ label }} {{ version }}</div>
 
-				<div v-else class="text-report-text">
+				<h1>Snippets report</h1>
 
-					<section class="mb-10">
+				<p v-if="! available">No sweep results yet. Run the Playwright sweep, then <code>php artisan report:merge</code>.</p>
 
-						<h2 v-bind:class="sectionTitle">Bucket totals</h2>
+				<template v-else>
 
-						<div class="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+					<p><strong>{{ percentage( totals[ 'ran-ok' ] ) }}</strong> of the {{ total.toLocaleString() }} {{ label }} snippets in {{ perPageRows.length }} pages run to completion.</p>
 
-							<button
-								type="button"
-								class="cursor-pointer appearance-none rounded-lg border bg-report-bg px-4 py-3.5 text-left text-report-text transition-colors hover:border-report-accent"
-								v-bind:class="selectedBucket === 'all' ? 'border-report-accent bg-report-bg-elevated' : 'border-report-border'"
-								v-on:click="clickBucketCard( 'all' )"
-							>
+					<div class="flex h-1.5 gap-px" aria-hidden="true">
 
-								<div class="mb-1 text-xs text-report-text-muted">Total</div>
+						<div v-for="bucket in buckets" v-bind:key="bucket" v-bind:class="bucketDotClass[ bucket ]" v-bind:style="{ width : percentage( totals[ bucket ] ) }" />
 
-								<div class="text-2xl leading-[1.1] font-semibold text-report-text-strong">{{ total }}</div>
+					</div>
 
-							</button>
+					<div class="mt-8 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] border-t border-l border-report-line">
 
-							<button
-								v-for="bucket in buckets"
-								v-bind:key="bucket"
-								type="button"
-								class="cursor-pointer appearance-none rounded-lg border bg-report-bg px-4 py-3.5 text-left text-report-text transition-colors hover:border-report-accent"
-								v-bind:class="selectedBucket === bucket ? 'border-report-accent bg-report-bg-elevated' : 'border-report-border'"
-								v-on:click="clickBucketCard( bucket )"
-							>
+						<button
+							v-for="key in [ 'all', ...buckets ] as ( 'all' | Bucket )[]"
+							v-bind:key="key"
+							type="button"
+							v-bind:aria-pressed="selectedBucket === key"
+							class="border-r border-b border-report-line p-4 text-left hover:bg-report-hover"
+							v-bind:class="selectedBucket === key ? 'bg-report-hover' : ''"
+							v-on:click="filter( key, 'all' )"
+						>
 
-								<div class="mb-1 text-xs" v-bind:class="bucketTextClass[ bucket ]">{{ bucket }}</div>
+							<div class="flex items-center gap-1.5 text-report-muted" v-bind:class="LABEL_CLASS">
 
-								<div class="text-2xl leading-[1.1] font-semibold" v-bind:class="bucketTextClass[ bucket ]">{{ totals[ bucket ] }}</div>
+								<span class="size-1.5 shrink-0" v-bind:class="key === 'all' ? 'bg-laravel-red' : bucketDotClass[ key ]" />
 
-								<div class="mt-0.5 text-[11px] text-report-text-muted">{{ percentage(totals[ bucket ]) }}</div>
+								<span class="truncate">{{ key === 'all' ? 'total' : key }}</span>
 
-							</button>
+							</div>
 
-						</div>
+							<div class="mt-3 text-2xl/none font-medium tracking-[-0.02em] tabular-nums">{{ ( key === 'all' ? total : totals[ key ] ).toLocaleString() }}</div>
 
-					</section>
+							<div class="mt-2 font-mono text-[11px]/[normal] text-report-muted">{{ key === 'all' ? `${perPageRows.length} pages` : percentage( totals[ key ] ) }}</div>
 
-					<section class="mb-10">
+						</button>
 
-						<h2 v-bind:class="sectionTitle">Per-page rollup</h2>
+					</div>
 
-						<div class="overflow-x-auto rounded-lg border border-report-border bg-report-bg">
+					<h2 id="snippets" class="flex gap-6">
 
-							<table class="w-full border-collapse text-[13px]">
+						<button
+							v-for="name in [ 'pages', 'snippets' ] as const"
+							v-bind:key="name"
+							type="button"
+							v-bind:aria-pressed="tab === name"
+							class="capitalize"
+							v-bind:class="tab === name ? '' : 'text-report-muted hover:text-report-soft'"
+							v-on:click="tab = name"
+						>
 
-								<thead>
+							{{ name }}
 
-									<tr>
+						</button>
 
-										<th v-bind:class="tableHeaderClasses( 'page' )" v-bind:aria-sort="ariaSortFor('page')" v-on:click="setSort( 'page' )">
+					</h2>
 
-											page
+					<div v-if="tab === 'pages'" class="overflow-x-auto">
 
-											<span class="ml-1 text-report-accent">{{ sortArrow('page') }}</span>
+						<table class="!my-0">
 
-										</th>
+							<thead>
 
-										<th
-											v-for="bucket in buckets"
-											v-bind:key="bucket"
-											v-bind:class="[ tableHeaderClasses( bucket ), 'text-right' ]"
-											v-bind:aria-sort="ariaSortFor( bucket )"
-											v-on:click="setSort( bucket )"
-										>
+								<tr>
 
-											{{ bucket }}
+									<th
+										v-for="key in [ 'page', ...buckets, 'total' ] as SortKey[]"
+										v-bind:key="key"
+										v-bind:aria-sort="ariaSortFor( key )"
+										class="cursor-pointer whitespace-nowrap select-none hover:text-report-soft"
+										v-bind:class="key === 'page' ? '' : '!text-right'"
+										v-on:click="setSort( key )"
+									>
 
-											<span class="ml-1 text-report-accent">{{ sortArrow( bucket ) }}</span>
+										{{ key }} {{ sortArrow( key ) }}
 
-										</th>
+									</th>
 
-										<th v-bind:class="[ tableHeaderClasses( 'total' ), 'text-right' ]" v-bind:aria-sort="ariaSortFor( 'total' )" v-on:click="setSort( 'total' )">
+								</tr>
 
-											total
+							</thead>
 
-											<span class="ml-1 text-report-accent">{{ sortArrow('total') }}</span>
+							<tbody>
 
-										</th>
+								<tr v-for="row in sortedPerPage" v-bind:key="row.page" class="hover:bg-report-hover">
 
-									</tr>
+									<td>
 
-								</thead>
+										<a href="#snippets" class="font-medium" v-on:click.prevent="filter( 'all', row.page )">{{ slug( row.page ) }}</a>
 
-								<tbody class="[&>tr:last-child>td]:border-b-0">
+									</td>
 
-									<tr v-for="row in sortedPerPage" v-bind:key="row.page" class="hover:bg-report-bg-hover">
+									<td v-for="bucket in buckets" v-bind:key="bucket" class="!text-right tabular-nums" v-bind:class="row[ bucket ] ? bucketTextClass[ bucket ] : 'text-report-line'">{{ row[ bucket ] }}</td>
 
-										<td v-bind:class="tableData">
+									<td class="!text-right font-medium tabular-nums">{{ row.total }}</td>
 
-											<a href="#snippet-table-anchor" class="text-report-accent hover:underline" v-on:click.prevent="clickPageLink( row.page )" >{{ row.page }}</a>
+								</tr>
 
-										</td>
+							</tbody>
 
-										<td v-for="bucket in buckets" v-bind:key="bucket" v-bind:class="[ tableData, tableDataNumber, bucketTextClass[ bucket ]]">{{ row[ bucket ] }}</td>
+						</table>
 
-										<td v-bind:class="[ tableData, tableDataNumber, 'font-medium text-report-text-strong' ]">{{ row.total }}</td>
+					</div>
 
-									</tr>
+					<template v-else>
 
-								</tbody>
+						<div class="flex flex-wrap gap-2">
 
-							</table>
-
-						</div>
-
-					</section>
-
-					<section class="mb-10" id="snippet-table-anchor">
-
-						<h2 v-bind:class="sectionTitle">All snippets</h2>
-
-						<div class="mb-3 flex flex-wrap gap-3">
-
-							<select v-model="selectedBucket" v-bind:class="input">
+							<select v-model="selectedBucket" aria-label="Bucket" v-bind:class="FIELD_CLASS">
 
 								<option value="all">All buckets</option>
 
@@ -449,83 +436,98 @@ onMounted( async () =>
 
 							</select>
 
-							<select v-model="page" v-bind:class="input">
+							<select v-model="page" aria-label="Page" v-bind:class="FIELD_CLASS">
 
 								<option value="all">All pages</option>
 
-								<option v-for="row in perPageRows" v-bind:key="row.page" v-bind:value="row.page">{{ row.page }}</option>
+								<option v-for="row in perPageRows" v-bind:key="row.page" v-bind:value="row.page">{{ slug( row.page ) }}</option>
 
 							</select>
 
-							<input v-model="text" type="search" placeholder="search output…" v-bind:class="[ input, 'min-w-55 flex-1' ]"	/>
+							<input v-model="text" type="search" placeholder="Search the code and the output" aria-label="Search" class="min-w-55 flex-1" v-bind:class="FIELD_CLASS" />
 
 						</div>
 
-						<div class="py-1.5 text-[13px] text-report-text-muted">
+						<div class="mt-4 text-report-muted" v-bind:class="LABEL_CLASS">
 
-							<template v-if="loading">Loading snippet results…</template>
+							<template v-if="loading">Loading the snippet results</template>
 
-							<template v-else>Showing {{ filteredResults.length.toLocaleString() }} of {{ total.toLocaleString() }} snippets</template>
+							<template v-else>{{ filteredResults.length.toLocaleString() }} of {{ total.toLocaleString() }} snippets</template>
 
 						</div>
 
-						<div class="overflow-x-auto rounded-lg border border-report-border bg-report-bg">
+						<div class="overflow-x-auto">
 
-							<table class="w-full border-collapse text-[13px]">
+							<table class="!mt-2 !mb-0">
 
 								<thead>
 
 									<tr>
 
-										<th v-bind:class="[ tableHeader, 'w-7 pr-1 pl-2 text-report-text-muted' ]"></th>
-										<th v-bind:class="[ tableHeader, 'text-report-text-muted' ]">Page</th>
-										<th v-bind:class="[ tableHeader, 'text-right text-report-text-muted' ]">#</th>
-										<th v-bind:class="[ tableHeader, 'text-report-text-muted' ]">Bucket</th>
-										<th v-bind:class="[ tableHeader, 'text-report-text-muted' ]">Status</th>
-										<th v-bind:class="[ tableHeader, 'text-report-text-muted' ]">Output (first line)</th>
+										<th class="w-6" />
+										<th>Page</th>
+										<th class="!text-right">#</th>
+										<th>Bucket</th>
+										<th>Status</th>
+										<th>Output</th>
 
 									</tr>
 
 								</thead>
 
-								<tbody class="[&>tr:last-child>td]:border-b-0">
+								<tbody>
 
 									<template v-for="result in visibleResults" v-bind:key="`${result.page}-${result.index}`">
 
 										<tr
 											class="cursor-pointer"
-											v-bind:class="expanded.has( `${result.page}-${result.index}` ) ? 'bg-report-bg-elevated' : 'hover:bg-report-bg-hover'"
+											v-bind:class="expanded.has( `${result.page}-${result.index}` ) ? '!border-b-0 bg-report-hover' : 'hover:bg-report-hover'"
 											v-on:click="toggleRow( `${result.page}-${result.index}` )"
 										>
 
-											<td v-bind:class="[ tableData, 'w-7 pr-1 pl-2 text-center text-report-accent']">{{ expanded.has( `${result.page}-${result.index}` ) ? '▾' : '▸' }}</td>
-											<td v-bind:class="tableData">{{ result.page }}</td>
-											<td v-bind:class="[ tableData, tableDataNumber]">{{ result.index }}</td>
-											<td v-bind:class="tableData"><span :class="bucketPillClass[ result.bucket ]">{{ result.bucket }}</span></td>
-											<td v-bind:class="tableData">{{ result.status || 'empty' }}</td>
-											<td v-bind:class="[ tableData, 'max-w-150 overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap text-report-text-muted' ]">{{ truncate( summaryLine( result.outputPreview ), 100 ) || 'no output' }}</td>
+											<td class="w-6 !pl-2">
+
+												<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="size-3.5 translate-y-0.5 text-report-muted transition-transform duration-150 ease-out" v-bind:class="expanded.has( `${result.page}-${result.index}` ) ? 'rotate-90' : ''">
+
+													<path d="M6.66666 10.6663L9.33333 7.99967L6.66666 5.33301" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+
+												</svg>
+
+											</td>
+
+											<td class="font-medium whitespace-nowrap">{{ slug( result.page ) }}</td>
+											<td class="!text-right tabular-nums text-report-muted">{{ result.index }}</td>
+
+											<td class="whitespace-nowrap">
+
+												<span class="inline-flex items-center gap-1.5" v-bind:class="[ LABEL_CLASS, bucketTextClass[ result.bucket ] ]">
+
+													<span class="size-1.5 shrink-0" v-bind:class="bucketDotClass[ result.bucket ]" />
+
+													{{ result.bucket }}
+
+												</span>
+
+											</td>
+
+											<td class="whitespace-nowrap text-report-soft tabular-nums">{{ result.status || 'empty' }}</td>
+											<td class="max-w-100 truncate font-mono text-xs text-report-muted">{{ truncate( summaryLine( result.outputPreview ), 100 ) || 'no output' }}</td>
 
 										</tr>
 
-										<tr v-if="expanded.has(`${result.page}-${result.index}`)" class="bg-report-bg-elevated">
+										<tr v-if="expanded.has( `${result.page}-${result.index}` )" class="bg-report-hover">
 
-											<td colspan="6" class="border-b border-report-border px-3 pt-0 pb-3.5">
+											<td colspan="6" class="!px-4 !pt-0 !pb-5">
 
-												<div class="mt-2.5">
+												<div class="mb-1.5 text-report-muted" v-bind:class="LABEL_CLASS">Code</div>
 
-													<div v-bind:class="detailLabel">Input</div>
+												<pre v-bind:class="CODE_CLASS">{{ getInput( result.page, result.index ) || '(no source)' }}</pre>
 
-													<pre v-bind:class="[ pre, 'border-l-[3px] border-l-report-accent' ]">{{ getInput( result.page, result.index ) || '(no source)' }}</pre>
+												<div class="mt-4 mb-1.5 text-report-muted" v-bind:class="LABEL_CLASS">Output</div>
 
-												</div>
+												<pre v-bind:class="CODE_CLASS">{{ result.outputPreview || '(no output)' }}</pre>
 
-												<div class="mt-2.5">
-
-													<div v-bind:class="detailLabel">Output</div>
-
-													<pre v-bind:class="[ pre, 'border-l-[3px] border-l-report-warn' ]">{{ result.outputPreview || '(no output)' }}</pre>
-
-												</div>
+												<a v-bind:href="docsUrl( language, version, slug( result.page ) )" class="mt-4 inline-block text-sm font-medium">Open the {{ slug( result.page ) }} page</a>
 
 											</td>
 
@@ -535,11 +537,7 @@ onMounted( async () =>
 
 									<tr v-if="filteredResults.length > maxRows">
 
-										<td colspan="6" class="border-b border-report-border p-3 text-center text-report-text-muted">
-
-											Showing first {{ maxRows.toLocaleString() }} rows; refine filters to see more.
-
-										</td>
+										<td colspan="6" class="!text-center text-report-muted">The table shows the first {{ maxRows.toLocaleString() }} rows. Use the filters to see the others.</td>
 
 									</tr>
 
@@ -549,11 +547,11 @@ onMounted( async () =>
 
 						</div>
 
-					</section>
+					</template>
 
-				</div>
+				</template>
 
-			</main>
+			</section>
 
 		</div>
 

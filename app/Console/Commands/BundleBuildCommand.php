@@ -11,58 +11,61 @@ use Illuminate\Support\Facades\Process;
 
 final class BundleBuildCommand extends Command
 {
-	protected $signature = 'bundle:build';
+	protected $signature = 'bundle:build {language? : A language of config/docs.php ; all languages when absent}';
 
-	protected $description = 'Composer-install the snippet runtime app in bundle/ and zip it into public/laravel.zip';
-
-	private const EXCLUDES = [
-		'artisan',
-		'node_modules/*',
-		'vendor/aws/aws-sdk-php/src/data/*',
-	];
-
+	protected $description = 'Build the snippet runtime app of each language in bundles/ and write it into a Kandelo image in binaries/';
 
 	public function handle() : int
 	{
-		$bundleDir = base_path( 'bundle' );
+		$languages = $this->argument( 'language' ) ? [ $this->argument( 'language' ) ] : array_keys( config( 'docs.languages' ) );
 
-		$outZip = public_path( 'laravel.zip' );
-
-		if( ! File::isDirectory( $bundleDir ) )
+		foreach( $languages as $language )
 		{
-			$this->error( "[ bundle-build ] missing {$bundleDir}" );
+			if( ! File::isDirectory( base_path( "bundles/{$language}" ) ) )
+			{
+				$this->error( '[ bundle-build ] missing ' . base_path( "bundles/{$language}" ) );
 
-			return self::FAILURE;
+				return self::FAILURE;
+			}
+
+			foreach( $this->steps( $language ) as $name => $step )
+			{
+				$status = $step();
+
+				if( $status === 0 ) continue;
+
+				$this->error( "[ bundle-build ] {$language} {$name} exited with status {$status}" );
+
+				return self::FAILURE;
+			}
 		}
-
-		$composer = Process::path( $bundleDir )
-			->timeout( 600 )
-			->run( [ 'composer', 'install', '--no-dev', '--optimize-autoloader', '--no-interaction', '--prefer-dist' ], fn( $type, $output ) => $this->output->write( $output ) );
-
-		if( ! $composer->successful() )
-		{
-			$this->error( "[ bundle-build ] composer install exited with status {$composer->exitCode()}" );
-
-			return self::FAILURE;
-		}
-
-		File::delete( $outZip );
-
-		$zip = Process::path( $bundleDir )
-			->timeout( 600 )
-			->run( [ 'zip', '-r', '-q', $outZip, '.', '-x', ...self::EXCLUDES ], fn( $type, $output ) => $this->output->write( $output ) );
-
-		if( ! $zip->successful() )
-		{
-			$this->error( "[ bundle-build ] zip exited with status {$zip->exitCode()}" );
-
-			return self::FAILURE;
-		}
-
-		$size = number_format( File::size( $outZip ) / 1024 / 1024, 2 );
-
-		$this->info( "[ bundle-build ] wrote {$outZip} [ {$size} MB ]" );
 
 		return self::SUCCESS;
+	}
+
+
+	private function steps( string $language ) : array
+	{
+		$bundleDir = base_path( "bundles/{$language}" );
+
+		$image = fn() : int => $this->process( base_path(), [ 'npx', 'tsx', "resources/ts/builders/{$language}.ts" ] );
+
+		return match( $language )
+		{
+			'php' => [
+				'composer install' => fn() : int => $this->process( $bundleDir, [ 'composer', 'install', '--no-dev', '--optimize-autoloader', '--no-interaction', '--prefer-dist' ] ),
+				'database build' => fn() : int => $this->process( $bundleDir, [ 'php', 'bootstrap/snippet-database.php' ] ),
+				'image build' => $image
+			],
+			'rust', 'go' => [
+				'snippet compile' => fn() : int => $this->call( 'snippet:compile', [ 'language' => $language ] ),
+				'image build' => $image
+			]
+		};
+	}
+
+	private function process( string $path, array $command ) : int
+	{
+		return Process::path( $path )->timeout( 3600 )->run( $command, fn( $type, $output ) => $this->output->write( $output ) )->exitCode();
 	}
 }

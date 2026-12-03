@@ -4,7 +4,7 @@ declare( strict_types = 1 );
 
 namespace App\Http\Controllers;
 
-use App\Services\MarkdownService;
+use App\Services\Markdown;
 use Illuminate\Support\Facades\File;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -13,9 +13,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class DocsController
 {
-	public function show( MarkdownService $markdown, string $page ) : Response
+	public function show( Markdown $markdown, string $language, string $version, string $page ) : Response
 	{
-		$root = config( 'docs.root' );
+		$docs = config( "docs.languages.{$language}" );
+
+		if( $version !== $docs[ 'version' ] ) throw new NotFoundHttpException();
+
+		$root = $docs[ 'root' ];
 
 		$path = $root . DIRECTORY_SEPARATOR . $page . '.md';
 
@@ -23,7 +27,7 @@ final class DocsController
 
 		$source = file_get_contents( $path );
 
-		$rendered = $markdown->render( $source );
+		$rendered = $markdown->render( $source, $language );
 
 		preg_match( '/^#\s+(.+)$/m', $source, $titleMatch );
 
@@ -32,6 +36,10 @@ final class DocsController
 		return Inertia::render( 'Docs', [
 			'title' => $title,
 			'slug' => $page,
+			'language' => $language,
+			'version' => $version,
+			'api' => $docs[ 'api' ],
+			'languages' => collect( config( 'docs.languages' ) )->map( fn( array $docs, string $language ) => [ 'language' => $language, 'version' => $docs[ 'version' ], 'label' => $docs[ 'label' ] ] )->values(),
 			'body' => $rendered[ 'body' ],
 			'markdown' => $source,
 			'snippets' => $rendered[ 'snippets' ],
@@ -57,7 +65,7 @@ final class DocsController
 				continue;
 			}
 
-			if( $sections !== [] && preg_match( '/^\s+-\s+\[(.+?)\]\(\/docs\/\{\{version\}\}\/([^)]+)\)/', $line, $match ) )
+			if( $sections !== [] && preg_match( '/^\s+-\s+\[(.+?)\]\((?:\/docs\/\{\{version\}\}\/)?([a-z0-9\-]+)(?:\.md)?\)/', $line, $match ) )
 			{
 				$sections[ array_key_last( $sections ) ][ 'links' ][] = [ 'label' => $match[ 1 ], 'slug' => $match[ 2 ] ];
 			}

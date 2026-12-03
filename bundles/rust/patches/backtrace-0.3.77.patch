@@ -1,0 +1,11 @@
+diff -ru a/src/backtrace/mod.rs b/src/backtrace/mod.rs
+--- a/src/backtrace/mod.rs	2026-12-02 20:22:27
++++ b/src/backtrace/mod.rs	2026-12-02 20:22:27
+@@ -175,6 +175,7 @@
+             all(
+                 unix,
+                 not(target_os = "emscripten"),
++                not(target_os = "kandelo"),
+                 not(all(target_os = "ios", target_arch = "arm")),
+             ),
+             all(

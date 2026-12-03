@@ -3,6 +3,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h, type DefineComponent } from 'vue';
 
 
+import '@/runtime/isolation';
 import '@/runtime/sweep';
 
 

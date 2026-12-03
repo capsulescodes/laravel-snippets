@@ -35,7 +35,7 @@ final class ReportMergeCommand extends Command
 
 		if( File::isDirectory( $resultsDir ) )
 		{
-			$results = collect( File::files( $resultsDir ) )
+			$results = collect( File::allFiles( $resultsDir ) )
 				->filter( fn( $file ) => str_ends_with( $file->getFilename(), '.json' ) )
 				->sortBy( fn( $file ) => $file->getFilename() )
 				->flatMap( fn( $file ) => json_decode( file_get_contents( $file->getPathname() ), true ) )

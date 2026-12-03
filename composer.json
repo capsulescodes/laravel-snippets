@@ -31,14 +31,12 @@
 		"dev" : [
 			"Composer\\Config::disableProcessTimeout",
 			"@php artisan sync:assets",
-			"@php artisan bundle:build",
 			"@build-worker",
 			"npx concurrently -c \"#93c5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan pail --timeout=0\" \"npx vite\" --names=server,logs,vite --kill-others"
 		],
 		"build" : [
 			"Composer\\Config::disableProcessTimeout",
 			"@php artisan sync:assets",
-			"@php artisan bundle:build",
 			"@build-worker",
 			"npx vite build"
 		],

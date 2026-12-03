@@ -1,28 +1,49 @@
 type Token = [ string | null, string ];
 
 
-const ansiColors : Record<string, string> = {
-	'1;38;5;38' : '#82AAFF',
-	'1;38;5;113' : '#C3E88D',
-	'1;38;5;208' : '#F78C6C',
-	'38;5;38' : '#82AAFF',
-	'38;5;113' : '#C3E88D',
-	'38;5;170' : '#C792EA',
-	'38;5;208' : '#F78C6C',
-	'38;5;247' : '#676E95',
+const NAME_CLASS = 'text-[#6F42C1] dark:text-[#82AAFF]';
+const STRING_CLASS = 'text-[#2B5581] dark:text-[#C3E88D]';
+const NUMBER_CLASS = 'text-[#1976D2] dark:text-[#F78C6C]';
+
+const ansiClasses : Record<string, string> = {
+	'1;38;5;38' : NAME_CLASS,
+	'1;38;5;113' : STRING_CLASS,
+	'1;38;5;208' : NUMBER_CLASS,
+	'38;5;38' : NAME_CLASS,
+	'38;5;113' : STRING_CLASS,
+	'38;5;170' : 'text-[#D32F2F] dark:text-[#C792EA]',
+	'38;5;208' : NUMBER_CLASS,
+	'38;5;247' : 'text-[#C2C3C5] dark:text-[#676E95]',
 };
 
-const paleNightTheme = {
-	variable : '#BEC5D4',
-	string : '#C3E88D',
-	number : '#F78C6C',
-	comment : '#676E95',
-	keyword : '#C792EA',
-	function : '#82AAFF',
-	arrow : '#89DDFF',
-	literal : '#FF5874',
-	default : '#BFC7D5',
-} as const;
+const OUTPUT_TOKEN = /("(?:[^"\\]|\\.)*")(\s*:)?|\b([A-Z]\w*)(?=\s*[{(])|\b\d{4}-\d{2}-\d{2}[T ][\d:.]+Z?|-?\b\d+(?:\.\d+)?\b|\b(?:true|false|null|nil|None)\b/g;
+
+const themes : Record<string, Record<string, string>> = {
+	'olaolu-palenight' : {
+		variable : '#BEC5D4',
+		string : '#C3E88D',
+		number : '#F78C6C',
+		comment : '#676E95',
+		keyword : '#C792EA',
+		function : '#82AAFF',
+		arrow : '#89DDFF',
+		literal : '#FF5874',
+		default : '#BFC7D5',
+		line : '#4c5374',
+	},
+	'min-light' : {
+		variable : '#24292E',
+		string : '#2B5581',
+		number : '#1976D2',
+		comment : '#C2C3C5',
+		keyword : '#D32F2F',
+		function : '#6F42C1',
+		arrow : '#D32F2F',
+		literal : '#1976D2',
+		default : '#24292E',
+		line : '#CCC',
+	},
+};
 
 const PHP_KEYWORD_TOKENS = new Set( [
 	'T_FUNCTION', 'T_RETURN', 'T_IF', 'T_ELSE', 'T_ELSEIF', 'T_FOR',
@@ -56,6 +77,31 @@ export function escapeHtml( string : string ) : string
 }
 
 
+export function highlightOutput( text : string ) : string
+{
+	const out : string[] = [];
+
+	let cursor = 0;
+
+	for( const match of text.matchAll( OUTPUT_TOKEN ) )
+	{
+		const [ token, string, colon, name ] = match;
+
+		out.push( escapeHtml( text.slice( cursor, match.index ) ) );
+
+		cursor = match.index + token.length;
+
+		if( colon ) { out.push( escapeHtml( token ) ); continue; }
+
+		out.push( `<span class="${string ? STRING_CLASS : name ? NAME_CLASS : NUMBER_CLASS}">${escapeHtml( token )}</span>` );
+	}
+
+	out.push( escapeHtml( text.slice( cursor ) ) );
+
+	return out.join( '' );
+}
+
+
 export function ansiToHtml( text : string ) : string
 {
 	const out : string[] = [];
@@ -81,9 +127,7 @@ export function ansiToHtml( text : string ) : string
 
 		if( code !== '' && code !== '0' && code !== '39' )
 		{
-			const color = ansiColors[ code ] || '#BFC7D5';
-
-			out.push( `<span style="color:${color}">` );
+			out.push( `<span class="${ansiClasses[ code ] ?? ''}">` );
 
 			openSpan = true;
 		}
@@ -99,45 +143,47 @@ export function ansiToHtml( text : string ) : string
 }
 
 
-function colorForToken( token : Token, next : Token | undefined ) : string
+function colorForToken( token : Token, next : Token | undefined, palette : Record<string, string> ) : string
 {
 	const [ name, text ] = token;
 
-	if( name === 'T_VARIABLE' ) return paleNightTheme.variable;
-	if( name === 'T_LNUMBER' || name === 'T_DNUMBER' ) return paleNightTheme.number;
-	if( name === 'T_CONSTANT_ENCAPSED_STRING' ) return paleNightTheme.string;
-	if( name === 'T_ENCAPSED_AND_WHITESPACE' ) return paleNightTheme.string;
-	if( name === 'T_COMMENT' || name === 'T_DOC_COMMENT' ) return paleNightTheme.comment;
-	if( name && PHP_KEYWORD_TOKENS.has( name ) ) return paleNightTheme.keyword;
-	if( name && PHP_ARROW_TOKENS.has( name ) ) return paleNightTheme.arrow;
+	if( name === 'T_VARIABLE' ) return palette.variable;
+	if( name === 'T_LNUMBER' || name === 'T_DNUMBER' ) return palette.number;
+	if( name === 'T_CONSTANT_ENCAPSED_STRING' ) return palette.string;
+	if( name === 'T_ENCAPSED_AND_WHITESPACE' ) return palette.string;
+	if( name === 'T_COMMENT' || name === 'T_DOC_COMMENT' ) return palette.comment;
+	if( name && PHP_KEYWORD_TOKENS.has( name ) ) return palette.keyword;
+	if( name && PHP_ARROW_TOKENS.has( name ) ) return palette.arrow;
 
 	if( name === 'T_STRING' )
 	{
-		if( PHP_LITERAL_IDENTIFIERS.has( text ) ) return paleNightTheme.literal;
+		if( PHP_LITERAL_IDENTIFIERS.has( text ) ) return palette.literal;
 
-		if( next && next[ 1 ] === '(' ) return paleNightTheme.function;
+		if( next && next[ 1 ] === '(' ) return palette.function;
 
-		return paleNightTheme.default;
+		return palette.default;
 	}
 
 	if( name === null && text.length === 1 && PHP_PUNCT_OPERATORS.includes( text ) )
 	{
-		return paleNightTheme.keyword;
+		return palette.keyword;
 	}
 
-	return paleNightTheme.default;
+	return palette.default;
 }
 
 
-export function buildHighlightedHtml( tokens : Token[] ) : string
+export function buildHighlightedHtml( tokens : Token[], theme : string ) : string
 {
+	const palette = themes[ theme ];
+
 	const lines: string[] = [''];
 
 	for( let i = 0; i < tokens.length; i++ )
 	{
 		const token = tokens[ i ];
 
-		const color = colorForToken( token, tokens[ i + 1 ] );
+		const color = colorForToken( token, tokens[ i + 1 ], palette );
 
 		const segments = token[ 1 ].split( '\n' );
 
@@ -155,7 +201,7 @@ export function buildHighlightedHtml( tokens : Token[] ) : string
 	{
 		const num = String( index + 1 ).padStart( numWidth, ' ' );
 
-		return `<div class="line"><span style="color:#4c5374; text-align:right; -webkit-user-select:none; user-select:none;" class="line-number" contenteditable="false">${num}</span>${value}</div>`;
+		return `<div class="line"><span style="color:${palette.line}; text-align:right; -webkit-user-select:none; user-select:none;" class="line-number" contenteditable="false">${num}</span>${value}</div>`;
 	} )
 	.join('');
 }

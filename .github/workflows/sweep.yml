@@ -4,8 +4,8 @@ on :
   push :
     branches : [main]
     paths :
-      - 'bundle/**'
-      - 'resources/markdown/13.x/**'
+      - 'binaries/**'
+      - 'resources/markdown/php/13.x/**'
       - 'resources/ts/components/Snippet.vue'
       - 'resources/ts/runtime/**'
       - 'app/Console/Commands/**'
@@ -26,7 +26,7 @@ concurrency :
 jobs :
   sweep :
     runs-on : ubuntu-latest
-    timeout-minutes : 60
+    timeout-minutes : 120
     steps :
       - name : Checkout
         uses : actions/checkout@v5
@@ -45,6 +45,18 @@ jobs :
           node-version : '24'
           cache : npm
           cache-dependency-path : package.json
+
+      - name : Checkout Kandelo host
+        uses : actions/checkout@v5
+        with :
+          repository : Automattic/kandelo
+          ref : 30e7d7eef03864ee39b48c46b581c4491402d4f6
+          path : kandelo
+          sparse-checkout : host
+
+      - name : Kandelo host install
+        working-directory : kandelo/host
+        run : npm install --omit=dev --ignore-scripts
 
       - name : Composer install
         run : composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
@@ -74,15 +86,8 @@ jobs :
           TORCHLIGHT_TOKEN: ${{ secrets.TORCHLIGHT_TOKEN }}
         run : |
           cp .env.example .env
+          sed -i 's|^KANDELO_PATH=.*|KANDELO_PATH=kandelo|' .env
           sed -i "s|^TORCHLIGHT_TOKEN=.*|TORCHLIGHT_TOKEN=${TORCHLIGHT_TOKEN}|" .env
-          php artisan key:generate
-
-
-      - name : Prepare bundle environment
-        working-directory : bundle
-        run : |
-          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
-          cp .env.example .env
           php artisan key:generate
 
       - name : Fetch latest laravel docs markdown
@@ -90,7 +95,7 @@ jobs :
           GH_TOKEN : ${{ github.token }}
         run : |
           set -e
-          mkdir -p resources/markdown/13.x
+          mkdir -p resources/markdown
           LATEST_RUN_ID=$(gh run list \
             --workflow=sync-docs.yml \
             --status=success \
@@ -105,14 +110,14 @@ jobs :
                 --name laravel-docs-markdown \
                 --dir "$TMPDIR" \
                 --repo "$GITHUB_REPOSITORY"; then
-              cp -fR "$TMPDIR"/. resources/markdown/13.x/
+              cp -fR "$TMPDIR"/. resources/markdown/
             fi
           fi
-          if [ -z "$(ls resources/markdown/13.x/*.md 2>/dev/null)" ]; then
+          if [ -z "$(ls resources/markdown/php/13.x/*.md 2>/dev/null)" ]; then
             echo "No markdown artifact available — fetching the corpus from upstream via sync:docs."
             php artisan sync:docs
           fi
-          if [ -z "$(ls resources/markdown/13.x/*.md 2>/dev/null)" ]; then
+          if [ -z "$(ls resources/markdown/php/13.x/*.md 2>/dev/null)" ]; then
             echo "::error::No markdown corpus available — nothing to sweep."
             exit 1
           fi
@@ -138,7 +143,13 @@ jobs :
           exit 1
 
       - name : Run playwright snippet sweep
-        run : npx playwright test
+        run : |
+          status=0
+          npx playwright test || status=1
+          for language in rust go; do
+            SNIPPET_LANGUAGE=$language npx playwright test tests/snippets.spec.ts || status=1
+          done
+          exit $status
 
       - name : Merge sweep results
         if : always()

@@ -12,46 +12,29 @@ use Inertia\Response;
 
 final class ReportController
 {
-	public function show() : Response
+	public function show( string $language ) : Response
 	{
-		$base = base_path( 'tests' );
-		$reportJson = $base . '/report.json';
-		$resultsDir = $base . '/results';
+		$docs = config( "docs.languages.{$language}" );
 
-		if( ! File::exists( $reportJson ) && ! File::isDirectory( $resultsDir ) )
-		{
-			return Inertia::render( 'Report', [
-				'available' => false,
-				'totals' => [],
-				'perPageRows' => [],
-				'buckets' => $this->buckets()
-			] );
-		}
-
-		$results = $this->loadResults( $reportJson, $resultsDir );
+		$results = $this->loadResults( $language );
 
 		return Inertia::render( 'Report', [
-			'available' => true,
+			'language' => $language,
+			'version' => $docs[ 'version' ],
+			'label' => $docs[ 'label' ],
+			'languages' => collect( config( 'docs.languages' ) )->map( fn( array $docs, string $language ) => [ 'language' => $language, 'version' => $docs[ 'version' ], 'label' => $docs[ 'label' ] ] )->values(),
+			'available' => $results !== [],
 			'totals' => $this->totals( $results ),
 			'perPageRows' => $this->perPageRows( $results ),
 			'buckets' => $this->buckets()
 		] );
 	}
 
-	public function data() : JsonResponse
+	public function data( string $language ) : JsonResponse
 	{
-		$base = base_path( 'tests' );
-		$reportJson = $base . '/report.json';
-		$resultsDir = $base . '/results';
-
-		if( ! File::exists( $reportJson ) && ! File::isDirectory( $resultsDir ) )
-		{
-			return response()->json( [ 'results' => [], 'inputs' => [] ] );
-		}
-
 		return response()->json( [
-			'results' => $this->loadResults( $reportJson, $resultsDir ),
-			'inputs' => $this->loadInputs( resource_path( 'markdown/13.x' ) )
+			'results' => $this->loadResults( $language ),
+			'inputs' => $this->loadInputs( $language )
 		] );
 	}
 
@@ -67,15 +50,18 @@ final class ReportController
 		];
 	}
 
-	private function loadResults( string $reportJson, string $resultsDir ) : array
+	private function loadResults( string $language ) : array
 	{
+		$reportJson = base_path( 'tests/report.json' );
+		$resultsDir = base_path( 'tests/results' );
+
 		$results = [];
 
 		if( File::isDirectory( $resultsDir ) )
 		{
-			$files = collect( File::files( $resultsDir ) )
+			$files = collect( File::allFiles( $resultsDir ) )
 						->filter( fn( $file ) => str_ends_with( $file->getFilename(), '.json' ) )
-						->sortBy( fn( $file ) => $file->getFilename() );
+						->sortBy( fn( $file ) => $file->getRelativePathname() );
 
 			foreach( $files as $file )
 			{
@@ -94,6 +80,8 @@ final class ReportController
 			if( is_array( $decoded ) ) $results = $decoded;
 		}
 
+		$results = array_values( array_filter( $results, fn( $row ) => str_starts_with( $row[ 'page' ] ?? '', "{$language}/" ) ) );
+
 		usort( $results, function( $a, $b )
 		{
 			$pageCmp = strcmp( ( $a[ 'page' ] ?? '' ), ( $b[ 'page' ] ?? '' ) );
@@ -104,23 +92,21 @@ final class ReportController
 		return $results;
 	}
 
-	private function loadInputs( string $markdownDir ) : array
+	private function loadInputs( string $language ) : array
 	{
+		$root = config( "docs.languages.{$language}.root" );
+
+		if( ! File::isDirectory( $root ) ) return [];
+
 		$inputs = [];
 
-		if( ! File::isDirectory( $markdownDir ) ) return $inputs;
-
-		foreach( File::files( $markdownDir ) as $file )
+		foreach( File::files( $root ) as $file )
 		{
 			if( ! str_ends_with( $file->getFilename(), '.md' ) ) continue;
 
-			$slug = preg_replace( '/\.md$/', '', $file->getFilename() ) ?? '';
+			preg_match_all( "/```{$language}\n([\s\S]*?)\n```/", $file->getContents(), $matches );
 
-			$text = file_get_contents( $file->getPathname() );
-
-			preg_match_all( '/```php\n([\s\S]*?)\n```/', $text, $matches );
-
-			$inputs[ $slug ] = $matches[ 1 ] ?? [];
+			$inputs[ $language . '/' . $file->getBasename( '.md' ) ] = $matches[ 1 ];
 		}
 
 		return $inputs;

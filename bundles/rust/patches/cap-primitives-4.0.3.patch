@@ -1,0 +1,24 @@
+diff -ru a/src/rustix/fs/dir_utils.rs b/src/rustix/fs/dir_utils.rs
+--- a/src/rustix/fs/dir_utils.rs	2026-12-02 19:38:20
++++ b/src/rustix/fs/dir_utils.rs	2026-12-02 19:38:21
+@@ -144,6 +144,7 @@
+         target_os = "openbsd",
+         target_os = "wasi",
+         target_os = "illumos",
++        target_os = "kandelo",
+         target_os = "solaris",
+     ))]
+     {
+diff -ru a/src/rustix/fs/oflags.rs b/src/rustix/fs/oflags.rs
+--- a/src/rustix/fs/oflags.rs	2026-12-02 19:38:20
++++ b/src/rustix/fs/oflags.rs	2026-12-02 19:38:21
+@@ -31,7 +31,8 @@
+         target_os = "watchos",
+         target_os = "visionos",
+         target_os = "freebsd",
+-        target_os = "fuchsia"
++        target_os = "fuchsia",
++        target_os = "kandelo"
+     )))]
+     if options.rsync {
+         oflags |= OFlags::RSYNC;
