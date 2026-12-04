@@ -21,8 +21,9 @@ final class ReportController
 		return Inertia::render( 'Report', [
 			'language' => $language,
 			'version' => $docs[ 'version' ],
+			'master' => $docs[ 'master' ],
 			'label' => $docs[ 'label' ],
-			'languages' => collect( config( 'docs.languages' ) )->map( fn( array $docs, string $language ) => [ 'language' => $language, 'version' => $docs[ 'version' ], 'label' => $docs[ 'label' ] ] )->values(),
+			'languages' => collect( config( 'docs.languages' ) )->map( fn( array $docs, string $language ) => [ 'language' => $language, 'label' => $docs[ 'label' ] ] )->values(),
 			'available' => $results !== [],
 			'totals' => $this->totals( $results ),
 			'perPageRows' => $this->perPageRows( $results ),

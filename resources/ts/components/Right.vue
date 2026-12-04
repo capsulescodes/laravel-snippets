@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 interface RightProps
 {
 	body : string;
-	markdown : string;
+	markdown : string | null;
 }
 
 interface Child
@@ -47,6 +47,8 @@ let copyTimeout : number | undefined;
 
 function copy() : void
 {
+	if( props.markdown === null ) return;
+
 	navigator.clipboard.writeText( props.markdown );
 
 	copied.value = true;
@@ -66,7 +68,7 @@ function copy() : void
 
 			<div class="flex flex-col gap-10">
 
-				<div class="flex flex-col items-start gap-4 text-xs">
+				<div v-if="markdown !== null" class="flex flex-col items-start gap-4 text-xs">
 
 					<button class="group inline-flex items-center gap-2 text-xs font-medium text-sand-light-11 not-disabled:hover:text-sand-light-12 dark:text-sand-dark-11 dark:not-disabled:hover:text-sand-dark-12" v-on:click="copy">
 

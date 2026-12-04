@@ -20,7 +20,6 @@ interface NavigationProps
 {
 	current : string;
 	language : string;
-	version : string;
 	api : string;
 	sections : Section[];
 }
@@ -75,7 +74,7 @@ const HEADING_CLASS = '-mx-2 flex w-[calc(100%+1rem)] items-center justify-betwe
 					<li v-for="link in section.links" v-bind:key="link.slug" v-bind:class="{ active : link.slug === current }">
 
 						<a
-							v-bind:href="docsUrl( language, version, link.slug )"
+							v-bind:href="docsUrl( language, link.slug )"
 							v-bind:aria-current="link.slug === current ? 'page' : undefined"
 							class="relative -ml-px block border-l py-1 pr-2 pl-3.5 text-sm/5 tracking-[-0.01em]"
 							v-bind:class="link.slug === current ? 'border-laravel-red text-laravel-red' : 'border-transparent text-sand-light-11 hover:border-sand-light-9 hover:text-sand-light-12 dark:text-sand-dark-11 dark:hover:border-sand-dark-9 dark:hover:text-sand-dark-12'"

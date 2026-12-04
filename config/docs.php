@@ -10,6 +10,7 @@ return [
 
 			'label' => 'PHP',
 			'version' => '13.x',
+			'master' => 'Master',
 			'root' => resource_path( 'markdown/php/13.x' ),
 			'repository' => 'laravel/docs',
 			'branch' => '13.x',
@@ -22,6 +23,7 @@ return [
 
 			'label' => 'Rust',
 			'version' => '0.x',
+			'master' => 'Main',
 			'root' => resource_path( 'markdown/rust/0.x' ),
 			'repository' => 'laravel/rust-framework',
 			'branch' => '0.x',
@@ -34,6 +36,7 @@ return [
 
 			'label' => 'Go',
 			'version' => '0.x',
+			'master' => 'Main',
 			'root' => resource_path( 'markdown/go/0.x' ),
 			'repository' => 'laravel/go-framework',
 			'branch' => '0.x',

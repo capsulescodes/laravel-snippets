@@ -9,7 +9,6 @@ import Versions from '@/components/Versions.vue';
 interface Language
 {
 	language : string;
-	version : string;
 	label : string;
 }
 
@@ -30,6 +29,7 @@ interface MenuProps
 	current : string;
 	language : string;
 	version : string;
+	master : string;
 	api : string;
 	languages : Language[];
 	sections : Section[];
@@ -67,13 +67,13 @@ const opened = ref( false );
 
 			<span aria-hidden="true" class="h-4 w-px shrink-0 bg-sand-light-6 max-lg:hidden dark:bg-sand-dark-6" />
 
-			<Versions v-bind:version="version" class="max-lg:-mr-1.5 max-lg:ml-auto" />
+			<Versions v-bind:version="version" v-bind:master="master" class="max-lg:-mr-1.5 max-lg:ml-auto" />
 
 		</div>
 
 		<div v-if="opened" class="absolute inset-x-0 top-[calc(100%+1px)] h-[calc(100dvh-var(--docs-header))] overflow-y-auto overscroll-contain bg-white px-(--laravel-content-padding) pt-6 pb-16 lg:hidden dark:bg-sand-dark-1">
 
-			<Navigation v-bind:current="current" v-bind:language="language" v-bind:version="version" v-bind:api="api" v-bind:sections="sections" />
+			<Navigation v-bind:current="current" v-bind:language="language" v-bind:api="api" v-bind:sections="sections" />
 
 		</div>
 

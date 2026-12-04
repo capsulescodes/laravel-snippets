@@ -92,7 +92,7 @@ const __dirname = dirname( __filename );
 
 const VERSIONS : Record<string, string> = { php : '13.x', rust : '0.x', go : '0.x' };
 const LANGUAGE = process.env.SNIPPET_LANGUAGE ?? 'php';
-const DOCS_URL = `/${LANGUAGE}/docs/${VERSIONS[ LANGUAGE ]}`;
+const DOCS_URL = `/${LANGUAGE}/docs`;
 const MARKDOWN_DIR = resolve( __dirname, `../resources/markdown/${LANGUAGE}/${VERSIONS[ LANGUAGE ]}` );
 const RESULTS_DIR = resolve( __dirname, 'results', LANGUAGE );
 

@@ -20,7 +20,6 @@ interface LeftProps
 {
 	current : string;
 	language : string;
-	version : string;
 	api : string;
 	sections : Section[];
 }
@@ -60,7 +59,7 @@ defineProps<LeftProps>();
 
 		<nav id="indexed-nav" aria-label="Documentation" class="clean-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 pt-6 pb-16">
 
-			<Navigation v-bind:current="current" v-bind:language="language" v-bind:version="version" v-bind:api="api" v-bind:sections="sections" />
+			<Navigation v-bind:current="current" v-bind:language="language" v-bind:api="api" v-bind:sections="sections" />
 
 		</nav>
 

@@ -13,11 +13,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class DocsController
 {
-	public function show( Markdown $markdown, string $language, string $version, string $page ) : Response
+	public function index( Markdown $markdown, string $language ) : Response
+	{
+		return $this->show( $markdown, $language, 'installation' )->with( 'markdown', null );
+	}
+
+	public function show( Markdown $markdown, string $language, string $page ) : Response
 	{
 		$docs = config( "docs.languages.{$language}" );
-
-		if( $version !== $docs[ 'version' ] ) throw new NotFoundHttpException();
 
 		$root = $docs[ 'root' ];
 
@@ -37,9 +40,10 @@ final class DocsController
 			'title' => $title,
 			'slug' => $page,
 			'language' => $language,
-			'version' => $version,
+			'version' => $docs[ 'version' ],
+			'master' => $docs[ 'master' ],
 			'api' => $docs[ 'api' ],
-			'languages' => collect( config( 'docs.languages' ) )->map( fn( array $docs, string $language ) => [ 'language' => $language, 'version' => $docs[ 'version' ], 'label' => $docs[ 'label' ] ] )->values(),
+			'languages' => collect( config( 'docs.languages' ) )->map( fn( array $docs, string $language ) => [ 'language' => $language, 'label' => $docs[ 'label' ] ] )->values(),
 			'body' => $rendered[ 'body' ],
 			'markdown' => $source,
 			'snippets' => $rendered[ 'snippets' ],

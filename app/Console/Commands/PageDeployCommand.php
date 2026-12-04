@@ -26,9 +26,9 @@ final class PageDeployCommand extends Command
 		<head>
 			<meta charset="utf-8">
 			<title>Laravel docs (snippets)</title>
-			<script>location.replace("./php/docs/13.x/installation/");</script>
-			<meta http-equiv="refresh" content="0; url=./php/docs/13.x/installation/">
-			<link rel="canonical" href="./php/docs/13.x/installation/">
+			<script>location.replace("./php/docs/");</script>
+			<meta http-equiv="refresh" content="0; url=./php/docs/">
+			<link rel="canonical" href="./php/docs/">
 		</head>
 		<body></body>
 		</html>
@@ -40,8 +40,8 @@ final class PageDeployCommand extends Command
 		<head>
 			<meta charset="utf-8">
 			<title>Laravel docs (snippets)</title>
-			<script>location.replace("/laravel-snippets/php/docs/13.x/installation/");</script>
-			<meta http-equiv="refresh" content="0; url=/laravel-snippets/php/docs/13.x/installation/">
+			<script>location.replace("/laravel-snippets/php/docs/");</script>
+			<meta http-equiv="refresh" content="0; url=/laravel-snippets/php/docs/">
 		</head>
 		<body></body>
 		</html>
@@ -95,9 +95,10 @@ final class PageDeployCommand extends Command
 		$routes = collect( config( 'docs.languages' ) )->flatMap( fn( array $docs, string $language ) => collect( File::files( $docs[ 'root' ] ) )
 			->map( fn( $file ) => $file->getFilename() )
 			->filter( fn( $name ) => str_ends_with( $name, '.md' ) )
-			->map( fn( $name ) => "{$language}/docs/{$docs[ 'version' ]}/" . substr( $name, 0, -3 ) )
+			->map( fn( $name ) => "{$language}/docs/" . substr( $name, 0, -3 ) )
 			->sort()
-			->values() );
+			->values()
+			->prepend( "{$language}/docs" ) );
 
 		$this->info( "[ page-deploy ] rendering {$routes->count()} docs pages" );
 

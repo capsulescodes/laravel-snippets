@@ -18,7 +18,7 @@ test( 'runtime rotation smoke', async ( { page } ) =>
 
 	page.on( 'pageerror', error => console.log( '[browser pageerror]', error.message ) );
 
-	await page.goto( '/php/docs/13.x/queues', { waitUntil : 'domcontentloaded' } );
+	await page.goto( '/php/docs/queues', { waitUntil : 'domcontentloaded' } );
 
 	await page.waitForFunction(
 		() => typeof ( window as { rotateWorker ? : unknown } ).rotateWorker === 'function' && typeof ( window as { run ? : unknown } ).run === 'function',

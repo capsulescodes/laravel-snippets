@@ -21,7 +21,6 @@ interface SearchProps
 {
 	label : string;
 	language : string;
-	version : string;
 	sections : Section[];
 }
 
@@ -55,7 +54,7 @@ const results = computed<Result[]>( () =>
 		if( index === -1 ) return [];
 
 		return [ {
-			href : docsUrl( props.language, props.version, link.slug ),
+			href : docsUrl( props.language, link.slug ),
 			before : link.label.slice( 0, index ),
 			match : link.label.slice( index, index + needle.length ),
 			after : link.label.slice( index + needle.length ),

@@ -3,6 +3,7 @@
 interface VersionsProps
 {
 	version : string;
+	master : string;
 }
 
 
@@ -14,7 +15,7 @@ defineProps<VersionsProps>();
 
 	<div class="relative flex shrink-0 items-center">
 
-		<select aria-label="Documentation version" class="h-8 w-full appearance-none border-0 border-rule bg-transparent bg-none py-0 pr-6 pl-2 font-mono text-xs text-sand-light-12 hover:bg-sand-light-2 hover:text-sand-light-12 focus:shadow-none focus:ring-0 focus-visible:[outline:auto_1px] focus-visible:outline-offset-0 focus-visible:outline-laravel-red dark:text-sand-dark-12 dark:hover:bg-sand-dark-3 dark:hover:text-sand-dark-12">
+		<select aria-label="Documentation version" v-bind:style="{ minWidth : `calc(round(up, ${Math.max( version.length, master.length )}ch, 1px) + 2rem)` }" class="h-8 w-full appearance-none border-0 border-rule bg-transparent bg-none py-0 pr-6 pl-2 font-mono text-xs text-sand-light-12 hover:bg-sand-light-2 hover:text-sand-light-12 focus:shadow-none focus:ring-0 focus-visible:[outline:auto_1px] focus-visible:outline-offset-0 focus-visible:outline-laravel-red dark:text-sand-dark-12 dark:hover:bg-sand-dark-3 dark:hover:text-sand-dark-12">
 
 			<option selected>{{ version }}</option>
 

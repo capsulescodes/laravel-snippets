@@ -29,7 +29,7 @@ final class Markdown
 	{
 		$docs = config( "docs.languages.{$language}" );
 
-		$base = "/{$language}/docs/{$docs[ 'version' ]}";
+		$base = "/{$language}/docs";
 
 		$images = "https://raw.githubusercontent.com/{$docs[ 'repository' ]}/{$docs[ 'branch' ]}/{$docs[ 'directory' ]}/images/";
 

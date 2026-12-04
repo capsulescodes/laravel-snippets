@@ -6,7 +6,6 @@ import { docsUrl, reportUrl } from '@/composables/url';
 interface Language
 {
 	language : string;
-	version : string;
 	label : string;
 }
 
@@ -29,7 +28,7 @@ defineProps<LanguagesProps>();
 		<a
 			v-for="docs in languages"
 			v-bind:key="docs.language"
-			v-bind:href="report ? reportUrl( docs.language ) : docsUrl( docs.language, docs.version, 'installation' )"
+			v-bind:href="report ? reportUrl( docs.language ) : docsUrl( docs.language, 'installation' )"
 			v-bind:aria-current="docs.language === current ? 'page' : undefined"
 			class="relative flex items-center px-2 text-sm/5 font-medium tracking-[-0.01em] focus-inset sm:px-2.5"
 			v-bind:class="docs.language === current ? 'text-ink' : 'text-sand-light-11 hover:text-sand-light-12 dark:text-sand-dark-11 dark:hover:text-sand-dark-12'"

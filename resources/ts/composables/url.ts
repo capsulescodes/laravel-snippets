@@ -1,9 +1,9 @@
 
 const BASE = typeof location !== 'undefined' && location.pathname.startsWith( '/laravel-snippets' ) ? '/laravel-snippets' : '';
 
-export function docsUrl( language : string, version : string, slug : string ) : string
+export function docsUrl( language : string, slug : string ) : string
 {
-	const path = `/${language}/docs/${version}/${slug}`;
+	const path = `/${language}/docs/${slug}`;
 
 	return BASE ? `${BASE}${path}/` : path;
 }

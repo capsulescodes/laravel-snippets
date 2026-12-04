@@ -5,7 +5,7 @@ test( 'a Rust snippet runs and prints its last value', async ( { page } ) =>
 {
 	test.setTimeout( 3 * 60 * 1000 );
 
-	await page.goto( '/rust/docs/0.x/models', { waitUntil : 'domcontentloaded' } );
+	await page.goto( '/rust/docs/models', { waitUntil : 'domcontentloaded' } );
 
 	const snippet = page.locator( '.laravel-snippet' ).filter( { hasText : 'let post: Option<Post> = Post::find(1).await?;' } ).first();
 

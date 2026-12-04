@@ -33,7 +33,6 @@ interface PerPageRow extends BucketCounts
 interface Language
 {
 	language : string;
-	version : string;
 	label : string;
 }
 
@@ -41,6 +40,7 @@ interface ReportProps
 {
 	language : string;
 	version : string;
+	master : string;
 	label : string;
 	languages : Language[];
 	available : boolean;
@@ -295,7 +295,7 @@ onMounted( async () =>
 
 	<div class="docs-page docs-page-with-tabs min-h-screen bg-white font-sans text-ink antialiased dark:bg-sand-dark-1 dark:[--color-laravel-red:var(--color-laravel-red-dark-9)]">
 
-		<Header v-bind:language="language" v-bind:version="version" />
+		<Header v-bind:language="language" />
 
 		<div class="sticky top-12 z-30 h-11 border-b border-rule bg-white md:top-16 dark:bg-sand-dark-1">
 
@@ -305,7 +305,7 @@ onMounted( async () =>
 
 				<span aria-hidden="true" class="h-4 w-px shrink-0 bg-sand-light-6 max-lg:hidden dark:bg-sand-dark-6" />
 
-				<Versions v-bind:version="version" class="max-lg:-mr-1.5 max-lg:ml-auto" />
+				<Versions v-bind:version="version" v-bind:master="master" class="max-lg:-mr-1.5 max-lg:ml-auto" />
 
 			</div>
 
@@ -527,7 +527,7 @@ onMounted( async () =>
 
 												<pre v-bind:class="CODE_CLASS">{{ result.outputPreview || '(no output)' }}</pre>
 
-												<a v-bind:href="docsUrl( language, version, slug( result.page ) )" class="mt-4 inline-block text-sm font-medium">Open the {{ slug( result.page ) }} page</a>
+												<a v-bind:href="docsUrl( language, slug( result.page ) )" class="mt-4 inline-block text-sm font-medium">Open the {{ slug( result.page ) }} page</a>
 
 											</td>
 

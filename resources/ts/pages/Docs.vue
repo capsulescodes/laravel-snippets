@@ -15,10 +15,11 @@ interface DocsProps
 	slug : string;
 	language : string;
 	version : string;
+	master : string;
 	api : string;
 	languages : Language[];
 	body : string;
-	markdown : string;
+	markdown : string | null;
 	snippets : Record<string, SnippetData>;
 	sections : Section[];
 }
@@ -34,7 +35,6 @@ interface SnippetData
 interface Language
 {
 	language : string;
-	version : string;
 	label : string;
 }
 
@@ -137,13 +137,13 @@ onBeforeUnmount( teardown );
 
 		<a id="skip-to-content-link" href="#main-content" class="absolute top-3 left-3 z-50 bg-sand-light-3 px-4 py-2 text-sand-light-12 dark:bg-sand-dark-3 dark:text-sand-dark-12">Skip to content</a>
 
-		<Header v-bind:language="language" v-bind:version="version" v-bind:label="label" v-bind:sections="sections" />
+		<Header v-bind:language="language" v-bind:label="label" v-bind:sections="sections" />
 
-		<Menu v-bind:current="slug" v-bind:language="language" v-bind:version="version" v-bind:api="api" v-bind:languages="languages" v-bind:sections="sections" />
+		<Menu v-bind:current="slug" v-bind:language="language" v-bind:version="version" v-bind:master="master" v-bind:api="api" v-bind:languages="languages" v-bind:sections="sections" />
 
 		<div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_16.5rem] 2xl:grid-cols-[18rem_minmax(0,1fr)_18rem]">
 
-			<Left v-bind:current="slug" v-bind:language="language" v-bind:version="version" v-bind:api="api" v-bind:sections="sections" />
+			<Left v-bind:current="slug" v-bind:language="language" v-bind:api="api" v-bind:sections="sections" />
 
 			<div id="docsScreen" class="min-w-0 px-(--laravel-content-padding) pt-10 pb-24 lg:px-14 lg:pt-14">
 

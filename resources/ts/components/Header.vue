@@ -22,7 +22,6 @@ interface Section
 interface HeaderProps
 {
 	language ? : string;
-	version ? : string;
 	label ? : string;
 	sections ? : Section[];
 }
@@ -31,7 +30,7 @@ interface HeaderProps
 const props = defineProps<HeaderProps>();
 
 
-const docs = props.language && props.version ? docsUrl( props.language, props.version, 'installation' ) : homeUrl();
+const docs = props.language ? docsUrl( props.language, 'installation' ) : homeUrl();
 
 
 const ITEM_CLASS = 'px-2 py-1.5 text-sm/5 font-medium tracking-[-0.01em] focus-inset hover:text-shade-light-12 dark:hover:text-shade-dark-12';
@@ -52,7 +51,7 @@ const ITEM_CLASS = 'px-2 py-1.5 text-sm/5 font-medium tracking-[-0.01em] focus-i
 
 				<div class="ml-auto flex shrink-0 items-center gap-2">
 
-					<template v-if="language && version && label && sections">
+					<template v-if="language && label && sections">
 
 						<button type="button" aria-label="Search the docs" aria-haspopup="dialog" class="relative flex h-8 w-8 shrink-0 items-center justify-center gap-2 border-0 border-rule text-left text-sand-light-11 hover:bg-sand-light-2 hover:text-sand-light-12 lg:hidden dark:text-sand-dark-11 dark:hover:bg-sand-dark-3 dark:hover:text-sand-dark-12" v-on:click="searching = true">
 
@@ -64,7 +63,7 @@ const ITEM_CLASS = 'px-2 py-1.5 text-sm/5 font-medium tracking-[-0.01em] focus-i
 
 						</button>
 
-						<Search v-bind:label="label" v-bind:language="language" v-bind:version="version" v-bind:sections="sections" />
+						<Search v-bind:label="label" v-bind:language="language" v-bind:sections="sections" />
 
 					</template>
 
