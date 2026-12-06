@@ -71,10 +71,12 @@ fs.loadImage( new Uint8Array( readFileSync( rootfs ) ) );
 fs.setImageCapacity( CAPACITY );
 
 ensureDirRecursive( fs, '/bundle/database' );
+ensureDirRecursive( fs, '/bundle/resources/views' );
 
 writeVfsBinary( fs, '/bundle/app', new Uint8Array( readFileSync( BINARY ) ), 0o755 );
 writeVfsBinary( fs, '/bundle/.env', new Uint8Array( readFileSync( join( BUNDLE, '.env.example' ) ) ), 0o644 );
 writeVfsBinary( fs, '/bundle/database/database.sqlite', new Uint8Array( readFileSync( DATABASE ) ), 0o644 );
+writeVfsBinary( fs, '/bundle/resources/views/app.html', new Uint8Array( readFileSync( join( BUNDLE, 'resources/views/app.html' ) ) ), 0o644 );
 
 const image = zstdCompressSync( await fs.saveImage() );
 

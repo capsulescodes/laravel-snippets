@@ -53,7 +53,7 @@ final class Rust
 
 	private const REGISTRY_HEADER = "use std::future::Future;\nuse std::pin::Pin;\n\nuse laravel::db::AnyTransaction;\nuse laravel::prelude::*;\n\nuse crate::models::{Order, Podcast, Post, User};\n\n";
 
-	private const REGISTRY_SIGNATURE = 'pub fn run<\'a>(name: &str, user: User, post: Post, order: Order, podcast: Podcast, request: Request, tx: &\'a mut AnyTransaction<\'_>) -> Option<Pin<Box<dyn Future<Output = laravel::Result<String>> + Send + \'a>>>';
+	private const REGISTRY_SIGNATURE = 'pub fn run<\'a>(name: &str, user: User, post: Post, order: Order, podcast: Podcast, request: Request, tx: &\'a mut AnyTransaction<\'_>) -> Option<Pin<Box<dyn Future<Output = laravel::Result<Response>> + Send + \'a>>>';
 
 	public function compile( Command $command ) : int
 	{
@@ -175,11 +175,11 @@ final class Rust
 
 		$declarations = implode( '', array_map( static fn( string $module, bool $isItems ) : string => ( $isItems ? "#[cfg(feature = \"items\")]\n" : '' ) . "pub mod {$module};\n", array_keys( $isItems ), $isItems ) );
 
-		$arms = implode( '', array_map( static fn( string $module ) : string => "        \"{$module}\" => {$module}::snippet,\n", array_keys( array_filter( $isItems, static fn( bool $isItems ) : bool => ! $isItems ) ) ) );
+		$arms = implode( '', array_map( static fn( string $module ) : string => "        \"{$module}\" => respond({$module}::snippet(user, post, order, podcast, request, tx)),\n", array_keys( array_filter( $isItems, static fn( bool $isItems ) : bool => ! $isItems ) ) ) );
 
 		$definitions = $this->arms( array_map( fn( string $module ) : string => $this->definitions( $codes[ $module ] ), array_combine( array_keys( array_filter( $isItems ) ), array_keys( array_filter( $isItems ) ) ) ) );
 
-		return self::REGISTRY_HEADER . $declarations . self::REGISTRY_SIGNATURE . " {\n    let snippet: for<'b> fn(User, Post, Order, Podcast, Request, &'b mut AnyTransaction<'_>) -> Pin<Box<dyn Future<Output = laravel::Result<String>> + Send + 'b>> = match name {\n{$arms}        _ => return None,\n    };\n\n    Some(snippet(user, post, order, podcast, request, tx))\n}\n\npub fn defined(name: &str) -> Option<&'static str> {\n    match name {\n{$definitions}        _ => None,\n    }\n}\n\npub fn failed(name: &str) -> Option<&'static str> {\n    match name {\n{$this->arms( $errors )}        _ => None,\n    }\n}\n";
+		return self::REGISTRY_HEADER . $declarations . self::REGISTRY_SIGNATURE . " {\n    Some(match name {\n{$arms}        _ => return None,\n    })\n}\n\nfn respond<'a, T: IntoResponse + 'a>(snippet: Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>) -> Pin<Box<dyn Future<Output = laravel::Result<Response>> + Send + 'a>> {\n    Box::pin(async move { snippet.await.map(IntoResponse::into_response) })\n}\n\npub fn defined(name: &str) -> Option<&'static str> {\n    match name {\n{$definitions}        _ => None,\n    }\n}\n\npub fn failed(name: &str) -> Option<&'static str> {\n    match name {\n{$this->arms( $errors )}        _ => None,\n    }\n}\n";
 	}
 
 	private function arms( array $texts ) : string
@@ -316,6 +316,7 @@ final class Rust
 		$binding = $this->binding( $code );
 
 		return array_values( array_filter( [
+			$shape === 'app' ? null : str_replace( 'laravel::Result<String>', 'laravel::Result<laravel::inertia::Page>', $open ) . "        Ok({\n{$code}\n        })\n{$close}",
 			$dumped === null ? null : "{$open}        let mut __output = String::new();\n{$dumped}\n        ;\n        Ok(__output)\n{$close}",
 			$binding === null ? null : "{$open}{$code}\n        ;\n        Ok(format!(\"{{$binding}:#?}\"))\n{$close}",
 			"{$open}        async move {\n{$code}\n            ;\n            Ok::<(), laravel::Error>(())\n        }\n        .await?;\n        Ok(String::new())\n{$close}",

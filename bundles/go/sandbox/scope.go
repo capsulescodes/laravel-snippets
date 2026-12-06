@@ -55,10 +55,12 @@ type Scope struct {
 	Broadcasts *broadcasttest.Fake
 	Processes  *processtest.Fake
 	Queued     *queuetest.Fake
+
+	Respond func(response *web.Response)
 }
 
 func (scope Scope) Output() *Output {
-	return &Output{ctx: scope.Context}
+	return &Output{ctx: scope.Context, respond: scope.Respond}
 }
 
 func (scope Scope) Routes(web func(route *routing.Router, cfg *config.Config)) string {

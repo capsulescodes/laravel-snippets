@@ -147,6 +147,8 @@ func output(r *web.Request, t *sandbox.TB, client *laraveltest.Client, fakes san
 		return web.Fail(err)
 	}
 
+	var deferred *web.Response
+
 	output, err := snippet(sandbox.Scope{
 		T:       t,
 		Client:  client,
@@ -187,6 +189,8 @@ func output(r *web.Request, t *sandbox.TB, client *laraveltest.Client, fakes san
 		Broadcasts: fakes.Broadcasts,
 		Processes:  fakes.Processes,
 		Queued:     fakes.Queued,
+
+		Respond: func(response *web.Response) { deferred = response },
 	})
 	if err != nil {
 		return text(err.Error(), http.StatusUnprocessableEntity)
@@ -194,6 +198,10 @@ func output(r *web.Request, t *sandbox.TB, client *laraveltest.Client, fakes san
 
 	if t.Failed() {
 		return text(t.Errors(), http.StatusInternalServerError)
+	}
+
+	if deferred != nil {
+		return deferred
 	}
 
 	return web.Text(output)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
 
@@ -11,8 +12,9 @@ import (
 )
 
 type Output struct {
-	ctx  context.Context
-	text strings.Builder
+	ctx     context.Context
+	respond func(response *web.Response)
+	text    strings.Builder
 }
 
 type query interface {
@@ -22,6 +24,12 @@ type query interface {
 func (o *Output) Dump(values ...any) *Output {
 	for _, value := range values {
 		if value == nil {
+			continue
+		}
+
+		if response, ok := value.(*web.Response); ok && len(response.Body) == 0 && response.Status == http.StatusOK {
+			o.respond(response)
+
 			continue
 		}
 

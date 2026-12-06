@@ -47,7 +47,7 @@ pub async fn output(Params(snippet): Params<String>, request: Request) -> larave
     .await?;
 
     Ok(match result.or_abort(404)? {
-        Ok(output) => Response::new(output),
+        Ok(response) => response,
         Err(error) => Response::new(format!("{error:?}")).with_status(422),
     })
 }

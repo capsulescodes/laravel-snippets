@@ -4,6 +4,7 @@ use laravel::model;
 use laravel::prelude::*;
 
 use crate::console::PublishPost;
+use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::{routes, seeders};
 
@@ -25,6 +26,11 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
+        })
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.append(laravel::inertia::middleware(HandleInertiaRequests));
+            });
         })
         .with_routing(|routing, _| {
             routing.api(routes::api::routes);

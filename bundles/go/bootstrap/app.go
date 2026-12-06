@@ -5,6 +5,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
 
 	"app/actions"
 	"app/commands"
@@ -35,6 +37,10 @@ func Options() laravel.Options {
 		Views: resources.Views,
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(inertia.Middleware{
+				Share:     share,
+				ErrorPage: "Error",
+			})
 		},
 
 		Drivers:    []db.Driver{drivers.SQLite},
@@ -60,6 +66,13 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+func share(r *web.Request) (inertia.Props, error) {
+	return inertia.Props{
+		"name":   config.From(r).App.Name,
+		"status": r.Session().Get("status"),
+	}, nil
 }
 
 func configure(cfg *config.Config, env *config.Env) {
