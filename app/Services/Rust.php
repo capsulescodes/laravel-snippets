@@ -5,7 +5,9 @@ declare( strict_types = 1 );
 namespace App\Services;
 
 use Illuminate\Console\Command;
+use Illuminate\Process\InvokedProcess;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
@@ -29,6 +31,28 @@ final class Rust
 
 	private const END = '/;\s*(?:\/\/.*)?$/';
 
+	private const ATTRIBUTE = '/^\s*#!?\[([\w:]+)/m';
+
+	private const DERIVE = '/^\s*#\[derive\(([^)]*)\)/m';
+
+	private const SAFE = [ 'laravel::test', 'laravel::input', 'validate', 'serde', 'derive' ];
+
+	private const DERIVES = [ 'Clone', 'Copy', 'Debug', 'Default', 'Deserialize', 'Eq', 'Hash', 'PartialEq', 'Serialize' ];
+
+	private const TEST = '/^#\[laravel::test(?:\(app = ([\w:]+)\))?\]\n(?:pub )?(async )?fn (\w+)\(\s*(\w*)[^)]*\)( ->)?/m';
+
+	private const INPUT = '/^#\[laravel::input[^\n]*\n(?:#\[[^\n]*\n)*(?:pub )?struct (\w+)/m';
+
+	private const FUNCTION = '/^(?:pub(?:\([a-z]+\))? )?(async )?fn (\w+)\((.*?)\)( ->[^{;]*)? \{$/ms';
+
+	private const PARAMETER = '/,\s*(?![^<(]*[>)])/';
+
+	private const EXTRACTORS = [ 'Request', 'Session', 'Inertia', 'Next' ];
+
+	private const ARGUMENTS = [ 'User' => 'user', '&User' => '&user', 'Post' => 'post', '&Post' => '&post', 'Order' => 'order', '&Order' => '&order', 'Podcast' => 'podcast', '&Podcast' => '&podcast', 'Request' => 'request', '&Request' => '&request', "&mut AnyTransaction<'_>" => 'tx', '&Env' => '&laravel::config::Env::from_process()', '&str' => '"laravel"', 'String' => 'String::from("laravel")', 'i64' => '1', 'u64' => '1', 'u32' => '1', 'usize' => '1', 'bool' => 'true' ];
+
+	private const TYPES = [ ': User,' => ': crate::models::User,', ': Post,' => ': crate::models::Post,', ': Order,' => ': crate::models::Order,', ': Podcast,' => ': crate::models::Podcast,', ': Request,' => ': laravel::http::Request,' ];
+
 	private const SHAPES = [ 'route' => 'found macro `route`', 'schedule' => 'cannot find value `schedule`', 'console' => 'cannot find value `console`', 'routing' => 'cannot find value `routing`', 'errors' => 'cannot find value `errors`', 'app' => 'found module `app`', 'table' => 'cannot find value `table`', 'workflow' => 'cannot find value `run`' ];
 
 	private const WORKFLOWS = [ 'crate::workflows::Checkout { order_id: 1 }', 'crate::workflows::OnboardUser { user_id: 1 }', 'crate::workflows::ApproveExpense { expense_id: 1 }', 'crate::workflows::ExpireTrial { user_id: 1, trial_ends_at: laravel::now().timestamp() }', 'crate::workflows::BookTrip { trip_id: 1 }' ];
@@ -47,9 +71,17 @@ final class Rust
 
 	private const OPEN = self::SIGNATURE . " {\n    Box::pin(async move {\n";
 
+	private const FAKES = "        let _http = laravel::http::client::fake();\n        let _processes = laravel::process::fake();\n        let _queue = laravel::queue::fake();\n        let _events = laravel::event::fake();\n        let _broadcasts = laravel::broadcast::fake();\n        let _notifications = laravel::notification::fake();\n        let _mail = laravel::mail::fake();\n        let _sms = laravel::sms::fake();\n";
+
 	private const LISTING = "        let result = laravel::testing::MakesConsoleRequests::command(&app, \"%s\").await;\n        Ok(format!(\"{}{}\", result.output(), result.error_output()))\n    })\n}\n";
 
 	private const BINDING = '/^let (?:mut )?([a-z_][a-z0-9_]*)\b/';
+
+	private const RUN = 'pub fn snippet<';
+
+	private const SERVER = 'http://127.0.0.1:8765';
+
+	private const EMPTY = [ '', '()', '""' ];
 
 	private const REGISTRY_HEADER = "use std::future::Future;\nuse std::pin::Pin;\n\nuse laravel::db::AnyTransaction;\nuse laravel::prelude::*;\n\nuse crate::models::{Order, Podcast, Post, User};\n\n";
 
@@ -68,6 +100,8 @@ final class Rust
 		$shapes = [];
 		$contexts = [];
 		$errors = [];
+		$definitions = [];
+		$verified = [];
 
 		foreach( $this->blocks() as $code )
 		{
@@ -101,7 +135,29 @@ final class Rust
 				return Command::FAILURE;
 			}
 
-			if( $failed === [] ) break;
+			if( $failed === [] )
+			{
+				$runs = array_diff_key( array_filter( $sources, fn( array $alternatives, string $module ) : bool => $this->isItems( $codes[ $module ] ) && str_contains( $alternatives[ 0 ], self::RUN ), ARRAY_FILTER_USE_BOTH ), $verified );
+
+				$verified += $runs;
+
+				$stopped = $this->failures( $bundleDir, array_keys( $runs ) );
+
+				if( $stopped === [] ) break;
+
+				foreach( $stopped as $module )
+				{
+					$definitions[ $module ] = true;
+
+					$sources[ $module ] = $this->sources( $codes[ $module ], 'statements', implode( '', $contexts[ $module ] ?? [] ), false );
+
+					File::put( "{$snippetsDir}/{$module}.rs", $sources[ $module ][ 0 ] );
+				}
+
+				$command->line( '[ snippet-compile ] ' . count( $stopped ) . ' of ' . count( $runs ) . ' definitions do not run' );
+
+				continue;
+			}
 
 			$duplicates = array_filter( $failed, static fn( string $messages ) : bool => str_contains( $messages, self::DUPLICATE ) );
 
@@ -117,7 +173,7 @@ final class Rust
 
 				if( $value !== null ) $contexts[ $module ][ $value ] = '        ' . ( self::CONTEXT[ $value ] ?? $value ) . "\n";
 
-				$sources[ $module ] = $shape !== null || $value !== null ? $this->sources( $codes[ $module ], $shapes[ $module ] ?? 'statements', implode( '', $contexts[ $module ] ?? [] ) ) : array_slice( $sources[ $module ], 1 );
+				$sources[ $module ] = $shape !== null || $value !== null ? $this->sources( $codes[ $module ], $shapes[ $module ] ?? 'statements', implode( '', $contexts[ $module ] ?? [] ), ! isset( $definitions[ $module ] ) ) : array_slice( $sources[ $module ], 1 );
 
 				if( $sources[ $module ] !== [] )
 				{
@@ -171,7 +227,7 @@ final class Rust
 
 	private function registry( array $codes, array $sources, array $errors ) : string
 	{
-		$isItems = array_map( fn( string $module ) : bool => $this->isItems( $codes[ $module ] ), array_combine( array_keys( $sources ), array_keys( $sources ) ) );
+		$isItems = array_map( static fn( array $alternatives ) : bool => ! str_contains( $alternatives[ 0 ], self::RUN ), $sources );
 
 		$declarations = implode( '', array_map( static fn( string $module, bool $isItems ) : string => ( $isItems ? "#[cfg(feature = \"items\")]\n" : '' ) . "pub mod {$module};\n", array_keys( $isItems ), $isItems ) );
 
@@ -280,13 +336,108 @@ final class Rust
 		return $count === 0 ? null : implode( "\n", array_merge( ...$statements ) );
 	}
 
-	private function sources( string $code, string $shape, string $context = '' ) : array
+	private function failures( string $bundleDir, array $modules ) : array
+	{
+		if( $modules === [] ) return [];
+
+		Process::path( base_path( env( 'KANDELO_PATH' ) ) )->timeout( 3600 )->run( [ 'scripts/dev-shell.sh', 'bash', '-c', 'cd "$0" && cargo build --ignore-rust-version', $bundleDir ] )->throw();
+
+		$server = $this->server( $bundleDir );
+
+		$failed = [];
+
+		foreach( $modules as $module )
+		{
+			$response = rescue( static fn() => Http::timeout( 60 )->get( self::SERVER . "/api/snippets/{$module}" ), report : false );
+
+			if( $response?->status() === 200 && ! in_array( trim( $response->body() ), self::EMPTY, true ) ) continue;
+
+			$failed[] = $module;
+
+			if( ! $server->running() ) $server = $this->server( $bundleDir );
+		}
+
+		$server->stop();
+
+		return $failed;
+	}
+
+	private function server( string $bundleDir ) : InvokedProcess
+	{
+		$directory = sys_get_temp_dir() . '/snippet-compile';
+
+		File::deleteDirectory( $directory );
+		File::ensureDirectoryExists( $directory );
+
+		foreach( array_diff( scandir( $bundleDir ), [ '.', '..', 'target' ] ) as $name ) File::link( "{$bundleDir}/{$name}", "{$directory}/{$name}" );
+
+		$server = Process::path( $directory )->forever()->start( [ 'env', '-i', '/bin/bash', '-c', 'set -a && source .env.example && APP_URL=' . self::SERVER . ' RUST_MIN_STACK=268435456 && set +a && exec "$0" serve --port ' . parse_url( self::SERVER, PHP_URL_PORT ), "{$bundleDir}/target/debug/app" ] );
+
+		retry( 120, static fn() => Http::get( self::SERVER ), 500 );
+
+		return $server;
+	}
+
+	private function runs( string $code, string $context ) : array
+	{
+		preg_match_all( self::ATTRIBUTE, $code, $attributes );
+		preg_match_all( self::DERIVE, $code, $derives );
+
+		$isSafe = array_diff( $attributes[ 1 ], self::SAFE ) === [] && array_diff( preg_split( '/[\s,]+/', implode( ',', $derives[ 1 ] ), -1, PREG_SPLIT_NO_EMPTY ), self::DERIVES ) === [];
+
+		if( ! $isSafe ) return [];
+
+		$open = self::HEADER . $context . preg_replace( '/^#\[laravel::test[^\n]*\n/m', '', $code ) . "\n" . strtr( self::OPEN, self::TYPES );
+
+		if( preg_match_all( self::TEST, $code, $tests, PREG_SET_ORDER ) )
+		{
+			$runs = implode( '', array_map( static fn( array $test ) : string => '        let app = ' . ( $test[ 1 ] === '' ? 'crate::testing::create' : $test[ 1 ] ) . '()' . ";\n        app.scope(async || {$test[ 3 ]}(" . ( $test[ 4 ] === '' ? '' : 'app.clone()' ) . ')' . ( $test[ 2 ] === '' ? '' : '.await' ) . ').await' . ( isset( $test[ 5 ] ) ? '?' : '' ) . ";\n        __output.push_str(\"test {$test[ 3 ]} ... ok\\n\");\n", $tests ) );
+
+			return [ "{$open}        use laravel::testing::prelude::*;\n        let mut __output = String::new();\n{$runs}        Ok(__output)\n    })\n}\n" ];
+		}
+
+		$sources = [];
+
+		if( preg_match_all( self::INPUT, $code, $inputs ) ) $sources[] = "{$open}        Ok(crate::sandbox::validation::<" . end( $inputs[ 1 ] ) . ">().await)\n    })\n}\n";
+
+		if( ! preg_match_all( self::FUNCTION, $code, $functions, PREG_SET_ORDER ) ) return $sources;
+
+		[ , $async, $name, $parameters ] = end( $functions );
+
+		$return = end( $functions )[ 4 ] ?? '';
+
+		$parameters = array_map( static fn( string $parameter ) : array => array_map( trim( ... ), explode( ':', $parameter, 2 ) ) + [ 1 => '' ], preg_split( self::PARAMETER, trim( $parameters ), -1, PREG_SPLIT_NO_EMPTY ) );
+
+		if( array_column( $parameters, 1 ) === [ '&mut Router' ] ) $sources[] = "{$open}        let app = laravel::Application::configure().with_routing(|routing, _| {\n            routing.web({$name});\n        }).try_create()?;\n" . sprintf( self::LISTING, 'route:list' );
+
+		if( $async !== '' )
+		{
+			$segments = array_merge( [], ...array_map( static fn( array $parameter ) : array => match( true )
+			{
+				(bool) preg_match( '/^Params\(\(?([\w, ]+)\)?\)$/', $parameter[ 0 ], $match ) => preg_split( '/[\s,]+/', $match[ 1 ], -1, PREG_SPLIT_NO_EMPTY ),
+				(bool) preg_match( '/^[A-Z]\w*$/', $parameter[ 1 ] ) && ! in_array( $parameter[ 1 ], self::EXTRACTORS, true ) => [ preg_replace( '/^mut /', '', $parameter[ 0 ] ) ],
+				default => []
+			}, $parameters ) );
+
+			$path = implode( '', array_map( static fn( string $segment ) : string => "/{{$segment}}", $segments ) );
+
+			$sources[] = str_replace( 'laravel::Result<String>', 'laravel::Result<Response>', $open ) . "        use laravel::testing::prelude::*;\n        let app = crate::application::testing().with_routing(|routing, _| {\n            routing.web(|route| {\n                route.get(\"/snippet{$path}\", {$name});\n            });\n        }).try_create()?;\n        app.scope(async || -> laravel::Result<Response> {\n" . self::FAKES . "        Ok(crate::sandbox::response(&app.get(\"/snippet" . str_repeat( '/1', count( $segments ) ) . "\").header(\"accept\", \"application/json\").acting_as(&user).await))\n        }).await\n    })\n}\n";
+		}
+
+		$arguments = array_map( static fn( array $parameter ) : string | null => self::ARGUMENTS[ $parameter[ 1 ] ] ?? null, $parameters );
+
+		if( $return !== '' && ! str_contains( $return, 'ApplicationBuilder' ) && ! in_array( null, $arguments, true ) ) $sources[] = "{$open}        Ok(format!(\"{:#?}\", {$name}(" . implode( ', ', $arguments ) . ')' . ( $async === '' ? '' : '.await' ) . ( str_contains( $return, 'Result<' ) ? '?' : '' ) . "))\n    })\n}\n";
+
+		return $sources;
+	}
+
+	private function sources( string $code, string $shape, string $context = '', bool $isRun = true ) : array
 	{
 		$lines = explode( "\n", $code );
 		$uses = implode( "\n", array_filter( $lines, static fn( string $line ) : bool => str_starts_with( $line, 'use ' ) ) );
 		$methods = implode( "\n", array_filter( $lines, static fn( string $line ) : bool => ! str_starts_with( $line, 'use ' ) ) );
 
-		if( $this->isItems( $code ) ) return array_values( array_filter( [ self::HEADER . $context . $code, preg_match( self::METHOD, $code ) ? self::HEADER . $context . "{$uses}\npub struct Snippet;\n\nimpl Snippet {\n{$methods}\n}\n" : null, preg_match( self::FIELD, $code ) ? self::HEADER . "#[laravel::input]\npub struct Snippet {\n{$code}\n}\n" : null ] ) );
+		if( $this->isItems( $code ) ) return array_values( array_filter( [ ...( $isRun ? $this->runs( $code, $context ) : [] ), self::HEADER . $context . $code, preg_match( self::METHOD, $code ) ? self::HEADER . $context . "{$uses}\npub struct Snippet;\n\nimpl Snippet {\n{$methods}\n}\n" : null, preg_match( self::FIELD, $code ) ? self::HEADER . "#[laravel::input]\npub struct Snippet {\n{$code}\n}\n" : null ] ) );
 
 		$chain = array_key_first( array_filter( $lines, static fn( string $line ) : bool => str_starts_with( $line, '.' ) ) );
 		$isBuilder = $chain !== null && array_filter( array_slice( $lines, 0, $chain ), fn( string $line ) : bool => $this->isTop( $line ) && ! str_starts_with( $line, 'use ' ) ) === [];
@@ -309,7 +460,7 @@ final class Rust
 
 		if( $shape === 'workflow' ) return array_map( static fn( string $workflow ) : string => self::HEADER . 'impl ' . strtok( $workflow, ' ' ) . " {\n    pub async fn " . self::module( $code ) . "(&self, run: &laravel::workflow::Run) -> laravel::Result<()> {\n{$context}{$code}\n        ;\n        Ok(())\n    }\n}\n\n#[derive(laravel::queue::Queueable)]\npub struct Snippet;\n\n#[laravel::workflow::workflow]\nimpl Snippet {\n    async fn handle(self, run: &laravel::workflow::Run) -> laravel::Result<()> {\n        {$workflow}." . self::module( $code ) . "(run).await\n    }\n}\n\n" . self::OPEN . "        use laravel::testing::prelude::*;\n        let app = crate::application::testing().try_create()?;\n        let run = app.workflow(Snippet).await;\n        Ok(format!(\"{run:?}\"))\n    })\n}\n", self::WORKFLOWS );
 
-		$open = self::HEADER . self::OPEN . $context . ( $shape === 'app' ? "        use laravel::testing::prelude::*;\n        let app = crate::application::testing().try_create()?;\n        app.scope(async || -> laravel::Result<String> {\n        let _http = laravel::http::client::fake();\n        let _processes = laravel::process::fake();\n        let _queue = laravel::queue::fake();\n        let _events = laravel::event::fake();\n        let _broadcasts = laravel::broadcast::fake();\n        let _notifications = laravel::notification::fake();\n        let _mail = laravel::mail::fake();\n        let _sms = laravel::sms::fake();\n" : '' );
+		$open = self::HEADER . self::OPEN . $context . ( $shape === 'app' ? "        use laravel::testing::prelude::*;\n        let app = crate::application::testing().try_create()?;\n        app.scope(async || -> laravel::Result<String> {\n" . self::FAKES : '' );
 		$close = $shape === 'app' ? "        }).await\n    })\n}\n" : "    })\n}\n";
 
 		$dumped = $this->dumped( $code );

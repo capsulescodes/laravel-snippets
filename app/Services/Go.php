@@ -6,7 +6,9 @@ namespace App\Services;
 
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Process\InvokedProcess;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
@@ -46,6 +48,28 @@ final class Go
 	private const OPTIONS = "import __laravel \"go.laravel.com\"\n";
 
 	private const MARKER = '//line snippet.block:';
+
+	private const SNIPPET = "\nfunc Snippet(scope ";
+
+	private const SERVER = 'http://127.0.0.1:8766';
+
+	private const EMPTY = '/^(?:\{\}|\[\]|\S*\(nil\))?$|<nil>|SQL logic error/';
+
+	private const SANDBOX = "import __sandbox \"app/sandbox\"\n";
+
+	private const ROUTING = "import __config \"go.laravel.com/config\"\nimport __routing \"go.laravel.com/routing\"\n";
+
+	private const RUN = "\nfunc Snippet(scope __sandbox.Scope) (string, error) {\n";
+
+	private const TEST = '/^(func (Test\w+)\(\w+ )\*testing\.T\)/m';
+
+	private const SIGNATURE_ITEM = '/^func (\w+)\(([^)]*)\) ?([^{\n]*)\{$/m';
+
+	private const STRUCT = '/^type (\w+) struct\b/m';
+
+	private const MODELS = [ 'User', 'Post', 'Order', 'Podcast', 'Comment', 'Photo', 'Invoice', 'Role', 'Tag', 'Video', 'Project', 'Team' ];
+
+	private const ARGUMENTS = [ '*web.Request' => 'scope.Request', 'context.Context' => 'scope.Context', '*config.Config' => 'scope.Config', 'testing.TB' => 'scope.T', 'int64' => '1', 'string' => '"laravel"' ];
 
 	private const REGISTRY = "package snippets\n\nimport sandbox \"app/sandbox\"\n%s\nvar Run = map[string]func(sandbox.Scope) (string, error){\n%s}\n\nvar Defined = map[string]string{\n%s}\n\nvar Failed = map[string]string{\n%s}\n";
 
@@ -88,6 +112,8 @@ final class Go
 		$states = [];
 		$reasons = [];
 		$errors = [];
+		$definitions = [];
+		$verified = [];
 
 		foreach( $this->blocks() as $code )
 		{
@@ -118,7 +144,31 @@ final class Go
 				return Command::FAILURE;
 			}
 
-			if( $failed === [] ) break;
+			if( $failed === [] )
+			{
+				$runs = array_diff_key( array_filter( $sources, fn( array $alternatives, string $module ) : bool => $this->isItems( $codes[ $module ] ) && str_contains( $alternatives[ 0 ], self::SNIPPET ), ARRAY_FILTER_USE_BOTH ), $verified );
+
+				$verified += $runs;
+
+				$stopped = $this->failures( $bundleDir, array_keys( $runs ) );
+
+				if( $stopped === [] ) break;
+
+				foreach( $stopped as $module )
+				{
+					$definitions[ $module ] = true;
+
+					$states[ $module ] = [ ...$states[ $module ], 'skipped' => 0 ];
+
+					$sources[ $module ] = $this->sources( $codes[ $module ], $packages, $states[ $module ], false );
+
+					File::put( "{$snippetsDir}/{$module}/snippet.go", $sources[ $module ][ 0 ] );
+				}
+
+				$command->line( '[ snippet-compile ] ' . count( $stopped ) . ' of ' . count( $runs ) . ' definitions do not run' );
+
+				continue;
+			}
 
 			foreach( $failed as $module => $messages )
 			{
@@ -128,7 +178,7 @@ final class Go
 
 				$states[ $module ] = $state ?? [ ...$states[ $module ], 'skipped' => $states[ $module ][ 'skipped' ] + 1 ];
 
-				$sources[ $module ] = array_slice( $this->sources( $codes[ $module ], $packages, $states[ $module ] ), $states[ $module ][ 'skipped' ] );
+				$sources[ $module ] = array_slice( $this->sources( $codes[ $module ], $packages, $states[ $module ], ! isset( $definitions[ $module ] ) ), $states[ $module ][ 'skipped' ] );
 
 				if( $sources[ $module ] !== [] )
 				{
@@ -211,7 +261,7 @@ final class Go
 
 	private function registry( array $codes, array $sources, array $errors ) : string
 	{
-		$isItems = array_map( fn( string $module ) : bool => $this->isItems( $codes[ $module ] ), array_combine( array_keys( $sources ), array_keys( $sources ) ) );
+		$isItems = array_map( static fn( array $alternatives ) : bool => ! str_contains( $alternatives[ 0 ], self::SNIPPET ), $sources );
 
 		$runs = array_keys( array_filter( $isItems, static fn( bool $isItems ) : bool => ! $isItems ) );
 
@@ -403,7 +453,92 @@ final class Go
 		return self::MARKER . "1\n" . implode( "\n", $lines );
 	}
 
-	private function sources( string $code, array $packages, array $state ) : array
+	private function failures( string $bundleDir, array $modules ) : array
+	{
+		if( $modules === [] ) return [];
+
+		$this->go( $bundleDir, [], [ 'build', '-o', storage_path( 'framework/cache/kandelo-go/app' ), '.' ] )->throw();
+
+		$server = $this->server( $bundleDir );
+
+		$failed = [];
+
+		foreach( $modules as $module )
+		{
+			$response = rescue( static fn() => Http::timeout( 60 )->get( self::SERVER . "/api/snippets/{$module}" ), report : false );
+
+			if( $response?->status() === 200 && ! preg_match( self::EMPTY, trim( $response->body() ) ) ) continue;
+
+			$failed[] = $module;
+
+			if( ! $server->running() ) $server = $this->server( $bundleDir );
+		}
+
+		$server->stop();
+
+		return $failed;
+	}
+
+	private function server( string $bundleDir ) : InvokedProcess
+	{
+		$server = Process::path( $bundleDir )->forever()->start( [ 'env', '-i', '/bin/bash', '-c', 'set -a && source .env.example && SERVER_PORT=' . parse_url( self::SERVER, PHP_URL_PORT ) . ' && set +a && exec ' . storage_path( 'framework/cache/kandelo-go/app' ) ] );
+
+		retry( 120, static fn() => Http::get( self::SERVER ), 500 );
+
+		return $server;
+	}
+
+	private function runs( string $code, string $header, array $discards ) : array
+	{
+		if( preg_match( '/^(?:\/\/go:build |package main$)/m', $code ) ) return [];
+
+		$module = self::module( $code );
+
+		$open = function( string $code, string $imports ) use( $module, $header, $discards ) : string
+		{
+			$lines = explode( "\n", $code );
+
+			$package = array_key_first( preg_grep( '/^package \w+/', $lines ) );
+
+			if( $package === null ) return "package {$module}\n\n{$imports}{$header}\n" . $this->discarded( $lines, $discards ) . self::RUN;
+
+			$lines[ $package ] .= "\n{$imports}" . self::MARKER . ( $package + 2 );
+
+			return $this->discarded( $lines, $discards ) . self::RUN;
+		};
+
+		if( preg_match_all( self::TEST, $code, $tests ) ) return [ $open( preg_replace( self::TEST, '$1testing.TB)', $code ), self::SANDBOX ) . implode( '', array_map( static fn( string $test ) : string => "\t{$test}(scope.T)\n", $tests[ 2 ] ) ) . "\treturn " . json_encode( implode( '', array_map( static fn( string $test ) : string => "--- PASS: {$test}\n", $tests[ 2 ] ) ) ) . ", nil\n}\n" ];
+
+		if( ! preg_match_all( self::SIGNATURE_ITEM, $code, $functions, PREG_SET_ORDER ) ) return preg_match_all( self::STRUCT, $code, $structs ) ? [ $open( $code, self::SANDBOX ) . "\treturn scope.Output().Dump(" . end( $structs[ 1 ] ) . "{}).String(), nil\n}\n" ] : [];
+
+		[ , $name, $parameters, $return ] = end( $functions );
+
+		$types = [];
+
+		foreach( array_reverse( preg_split( '/\s*,\s*/', trim( $parameters ), -1, PREG_SPLIT_NO_EMPTY ) ) as $parameter ) array_unshift( $types, explode( ' ', $parameter, 2 )[ 1 ] ?? $types[ 0 ] ?? '' );
+
+		$return = trim( $return );
+
+		if( $types === [ '*routing.Router', '*config.Config' ] ) return [ $open( $code, self::SANDBOX ) . "\treturn scope.Routes({$name}), nil\n}\n" ];
+
+		if( $types === [ '*routing.Router' ] ) return [ $open( $code, self::SANDBOX . self::ROUTING ) . "\treturn scope.Routes(func(route *__routing.Router, _ *__config.Config) { {$name}(route) }), nil\n}\n" ];
+
+		if( $types === [ 'context.Context', '*schedule.Schedule' ] ) return [ $open( $code, self::SANDBOX ) . "\treturn scope.Schedule({$name}), nil\n}\n" ];
+
+		$models = array_merge( ...array_map( static fn( string $model ) : array => [ "models.{$model}" => "scope.{$model}", "*models.{$model}" => "&scope.{$model}" ], self::MODELS ) );
+
+		$arguments = array_map( static fn( string $type ) : string | null => self::ARGUMENTS[ $type ] ?? $models[ $type ] ?? null, $types );
+
+		if( in_array( $return, [ '', 'error' ], true ) || in_array( null, $arguments, true ) ) return [];
+
+		$call = "{$name}(" . implode( ', ', $arguments ) . ')';
+
+		if( ! str_ends_with( $return, ', error)' ) ) return [ $open( $code, self::SANDBOX ) . "\treturn scope.Output().Dump({$call}).String(), nil\n}\n" ];
+
+		return [ $open( $code, self::SANDBOX ) . "\tvalue, err := {$call}\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\n\treturn scope.Output().Dump(value).String(), nil\n}\n" ];
+	}
+
+	private function sources( string $code, array $packages, array $state, bool $isRun = true ) : array
 	{
 		$context = implode( '', array_map( static fn( string $name ) : string => "\t" . self::CONTEXT[ $name ] . "\n", array_keys( $state[ 'context' ] ) ) );
 
@@ -411,7 +546,7 @@ final class Go
 
 		$aliases = implode( "\n", preg_grep( '/^\ttype /', explode( "\n", $context ) ) );
 
-		if( $this->isItems( $code ) ) return [ ( preg_match( '/^\/\/go:build /m', $code ) ? '' : "//go:build items\n\n" ) . ( preg_match( '/^package \w+/m', $code ) ? '' : 'package ' . self::module( $code ) . "\n\n{$imports}{$aliases}\n" ) . $this->discarded( explode( "\n", $code ), $state[ 'discards' ] ) ];
+		if( $this->isItems( $code ) ) return [ ...( $isRun ? $this->runs( $code, $imports . $aliases, $state[ 'discards' ] ) : [] ), ( preg_match( '/^\/\/go:build /m', $code ) ? '' : "//go:build items\n\n" ) . ( preg_match( '/^package \w+/m', $code ) ? '' : 'package ' . self::module( $code ) . "\n\n{$imports}{$aliases}\n" ) . $this->discarded( explode( "\n", $code ), $state[ 'discards' ] ) ];
 
 		preg_match_all( self::IMPORT, $code, $hoisted );
 

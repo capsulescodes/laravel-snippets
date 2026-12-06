@@ -50,6 +50,10 @@ func (o *Output) format(value any) string {
 	case fmt.Stringer:
 		return value.String()
 	case *web.Response:
+		if location := value.Header.Get("Location"); location != "" {
+			return fmt.Sprintf("%d %s\nLocation: %s", value.Status, http.StatusText(value.Status), location)
+		}
+
 		return string(value.Body)
 	case query:
 		sql, bindings, err := value.ToSQL(o.ctx)

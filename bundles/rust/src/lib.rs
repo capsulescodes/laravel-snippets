@@ -23,6 +23,7 @@ pub mod prelude;
 pub mod reports;
 pub mod routes;
 pub mod rules;
+pub mod sandbox;
 pub mod search;
 pub mod seeders;
 pub mod services;

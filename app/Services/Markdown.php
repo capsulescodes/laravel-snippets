@@ -12,6 +12,7 @@ use League\CommonMark\Extension\Attributes\AttributesExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
+use League\CommonMark\Extension\Table\TableExtension;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
 
@@ -40,9 +41,10 @@ final class Markdown
 
 		$snippetRenderer = new SnippetCode();
 
-		$environment = ( new Environment() )
+		$environment = ( new Environment( [ 'table' => [ 'wrap' => [ 'enabled' => true, 'attributes' => [ 'class' => 'table-wrapper' ] ] ] ] ) )
 			->addExtension( new CommonMarkCoreExtension() )
 			->addExtension( new AttributesExtension() )
+			->addExtension( new TableExtension() )
 			->addRenderer( FencedCode::class, $snippetRenderer )
 			->addRenderer( Block\BlockQuote::class, new BlockQuote() );
 
