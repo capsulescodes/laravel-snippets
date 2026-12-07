@@ -3,9 +3,14 @@ use laravel::prelude::*;
 use laravel::testing::MakesHttpRequests;
 
 use crate::models::{Order, Podcast, Post, User};
-use crate::{application, snippets};
+use crate::{application, sandbox, snippets};
 
-pub async fn run(Params(snippet): Params<String>) -> laravel::Result<Response> {
+pub async fn run(Params(snippet): Params<String>, request: Request) -> laravel::Result<Response> {
+    #[cfg(panic = "abort")]
+    sandbox::record();
+
+    sandbox::values(request.uri().query());
+
     if let Some(output) = snippets::defined(&snippet) {
         return Ok(Response::new(output));
     }
@@ -15,6 +20,10 @@ pub async fn run(Params(snippet): Params<String>) -> laravel::Result<Response> {
     }
 
     let response = application::testing().try_create()?.get(format!("/snippets/{snippet}/output")).await;
+
+    if let Some(refusal) = sandbox::refusal() {
+        return Ok(Response::new(refusal).with_status(422));
+    }
 
     Ok(Response::new(response.text()).with_status(response.status()))
 }

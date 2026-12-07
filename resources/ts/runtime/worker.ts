@@ -46,6 +46,7 @@ const PHP_PATH = '/usr/bin/php';
 const SERVER_ROOT = '/tmp';
 
 const SNIPPET_URL = '/api/snippets/';
+const PANIC_PATH = '/tmp/panic';
 
 const LANGUAGE = self.name as Language;
 const IMAGES : Record<Language, string> = { php : phpImage, rust : rustImage, go : goImage };
@@ -317,11 +318,15 @@ self.onmessage = async ( event : MessageEvent<WorkerRequest> ) =>
 	}
 	catch( error : any )
 	{
+		const panic = decoder.decode( await kernel.readFileFromVfs( PANIC_PATH ) ?? undefined ).replace( /^panicked at .*\n/, '' );
+
+		if( panic ) await kernel.writeFileToVfs( PANIC_PATH, new Uint8Array() );
+
 		self.postMessage( {
 			type : 'result',
 			id,
 			stdout : '',
-			stderr : String( error?.message || error ),
+			stderr : panic || String( error?.message || error ),
 			exitCode : -1,
 			tRun : performance.now() - tRunStart
 		} );

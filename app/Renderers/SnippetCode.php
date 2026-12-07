@@ -39,7 +39,7 @@ final class SnippetCode implements NodeRendererInterface
 
 		if( $tab !== null || ! in_array( $language, [ 'php', 'rust', 'go' ], true ) ) return $this->tabbed( $node, $tab, [ 'language' => $language, 'codes' => $codes ] );
 
-		if( $language === 'rust' ) return $this->snippet( [ 'language' => $language, 'code' => Rust::module( $node->getLiteral() ), 'codes' => $codes ] );
+		if( $language === 'rust' ) return $this->snippet( [ 'language' => $language, 'code' => Rust::module( $node->getLiteral() ), 'codes' => $codes, 'values' => Rust::values( $node->getLiteral() ) ] );
 
 		if( $language === 'go' ) return $this->snippet( [ 'language' => $language, 'code' => Go::module( $node->getLiteral() ), 'codes' => $codes ] );
 

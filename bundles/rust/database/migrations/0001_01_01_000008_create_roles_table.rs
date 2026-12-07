@@ -5,6 +5,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("roles", |table| {
             table.id();
             table.string("name");
+            table.string("title").default("");
         })
         .await?;
 

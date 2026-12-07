@@ -3,6 +3,7 @@
 import { onMounted, ref } from 'vue';
 import { ansiToHtml, buildHighlightedHtml, escapeHtml, getCaretLineCol, highlightOutput, setCaretLineCol } from '@/runtime/highlight';
 import { onWorkerProgress, prewarmWorker, run, runTokenize, type Language } from '@/runtime/client';
+import { parse } from '@/runtime/literal';
 
 
 interface Code
@@ -12,12 +13,19 @@ interface Code
 	highlighted : string;
 }
 
+interface Values
+{
+	parts : string[];
+	literals : string[];
+}
+
 interface SnippetProps
 {
 	language : string;
 	code ? : string;
 	codes : Code[];
 	preamble ? : string;
+	values ? : Values;
 }
 
 
@@ -212,6 +220,47 @@ function buildExecutable() : string
 }
 
 
+function buildAddress() : string
+{
+	const values = props.values;
+
+	if( ! values?.literals.length ) return props.code ?? '';
+
+	const source = readSource().replace( /[ \t]+$/gm, '' ).trimEnd();
+
+	const edited : unknown[] = [];
+
+	let position = 0;
+
+	for( const [ index, text ] of values.parts.entries() )
+	{
+		const part = ( index === values.literals.length ? text.trimEnd() : text ).replace( /[ \t]+\n/g, '\n' );
+
+		if( ! source.startsWith( part, position ) ) throw new Error( 'Only the values of this block can change.' );
+
+		position += part.length;
+
+		if( index === values.literals.length ) break;
+
+		const value = parse( source, position );
+
+		if( ! value ) throw new Error( 'Only the values of this block can change.' );
+
+		edited.push( value[ 0 ] );
+
+		position = value[ 1 ];
+	}
+
+	if( position !== source.length ) throw new Error( 'Only the values of this block can change.' );
+
+	const encoded = JSON.stringify( edited );
+
+	if( encoded === JSON.stringify( values.literals.map( literal => parse( literal, 0 )?.[ 0 ] ) ) ) return props.code ?? '';
+
+	return `${props.code}?values=${Array.from( new TextEncoder().encode( encoded ), byte => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' )}`;
+}
+
+
 async function rehighlight() : Promise<void>
 {
 	const gen = generation;
@@ -244,6 +293,8 @@ function onInput() : void
 		outputHtml.value = null;
 	}
 
+	if( props.language !== 'php' ) return;
+
 	if( debounceTimer !== null ) window.clearTimeout( debounceTimer );
 
 	debounceTimer = window.setTimeout( () => void rehighlight(), 300 );
@@ -263,7 +314,7 @@ async function execute() : Promise<void>
 
 	try
 	{
-		const result = await run( props.language as Language, props.language === 'php' ? buildExecutable() : props.code ?? '' );
+		const result = await run( props.language as Language, props.language === 'php' ? buildExecutable() : buildAddress() );
 
 		const stdoutPlain = ( result.stdout ?? '').replace( /\x1b\[[0-9;]*m/g, '' ).trim();
 		const stderrPlain = ( result.stderr ?? '').replace( /\x1b\[[0-9;]*m/g, '' ).trim();
@@ -404,7 +455,7 @@ const buttonClasses = 'size-6 bg-white p-[5px] [&>svg]:size-full text-sand-light
 						v-bind:data-theme="item.theme"
 						v-bind:data-lang="language"
 						v-bind:style="item.style"
-						v-bind:contenteditable="language === 'php' && code !== undefined ? 'plaintext-only' : 'false'"
+						v-bind:contenteditable="( language === 'php' || values?.literals.length ) && code !== undefined ? 'plaintext-only' : 'false'"
 						v-bind:spellcheck="false"
 						class="torchlight focus:outline-none"
 						v-on:input="onInput"

@@ -5,6 +5,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("exports", |table| {
             table.id();
             table.big_integer("percent").default(0);
+            table.timestamp("started_at").nullable();
             table.timestamps();
         })
         .await

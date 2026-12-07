@@ -14,6 +14,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.boolean("published").default(true);
             table.timestamp("published_at").nullable();
             table.boolean("featured").default(false);
+            table.string("status").default("draft");
+            table.json("options").default("{}");
+            table.big_integer("score").default(0);
+            table.date("published_on").nullable();
             table.timestamps();
         })
         .await

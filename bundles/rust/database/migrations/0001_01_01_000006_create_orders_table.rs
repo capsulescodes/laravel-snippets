@@ -9,6 +9,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("status").default("pending");
             table.boolean("shipped").default(false);
             table.boolean("paid").default(false);
+            table.json("payment_method").nullable();
+            table.date("ships_on").nullable();
+            table.timestamp("paid_at").nullable();
             table.timestamps();
         })
         .await

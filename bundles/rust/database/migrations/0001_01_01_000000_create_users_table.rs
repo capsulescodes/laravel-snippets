@@ -14,6 +14,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.text("bio").nullable();
             table.json("preferences").default(r#"{"theme":"light","notifications":true}"#);
             table.boolean("banned").default(false);
+            table.boolean("archived").default(false);
+            table.string("role").default("member");
+            table.json("options").default(r#"{"language":"en","theme":"light"}"#);
+            table.string("legacy_flags").nullable();
+            table.text("legacy_notes").nullable();
             table.boolean("is_admin").default(false);
             table.boolean("is_premium").default(false);
             table.boolean("is_staff").default(false);

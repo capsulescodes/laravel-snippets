@@ -57,13 +57,15 @@ final class Rust
 
 	private const WORKFLOWS = [ 'crate::workflows::Checkout { order_id: 1 }', 'crate::workflows::OnboardUser { user_id: 1 }', 'crate::workflows::ApproveExpense { expense_id: 1 }', 'crate::workflows::ExpireTrial { user_id: 1, trial_ends_at: laravel::now().timestamp() }', 'crate::workflows::BookTrip { trip_id: 1 }' ];
 
-	private const CONTEXT = [ 'terms' => 'let terms = "hello";', 'id' => 'let id = 1;', 'session' => 'let session = request.session()?;', 'rust' => 'let rust = Tag::find_or_fail(1).await?;', 'release' => 'let release = Tag::find_or_fail(2).await?;', 'total' => 'let total = order.total;', 'order_id' => 'let order_id = order.id;', 'import_id' => 'let import_id = 1;', 'jobs' => 'let jobs = [ImportCsv { import_id: 1, rows: 1..=100 }];', 'expense_id' => 'let expense_id = 1;', 'account_id' => 'let account_id = 1;', 'run_id' => 'let run_id = OnboardUser { user_id: user.id }.start().await?;', 'result' => 'let result = laravel::process::run(["git", "log", "-1", "--format=%h %s"]).await?;', 'server' => 'let server = laravel::process::Process::new(["node", "bootstrap/ssr/app.js"]).forever().start()?;', 'invoice' => 'let invoice = Invoice::find_or_fail(1).await?;', 'customer' => 'let customer = User::find_or_fail(1).await?;', 'profile' => 'let profile = social::User::from(social::User::fake("google-123").raw(json!({ "hd": "example.com", "company": "Laravel" })));', 'export_id' => 'let export_id = 42;', 'comment' => 'let comment = Comment::find_or_fail(1).await?;', 'photo' => 'let photo = Photo::find_or_fail(1).await?;', 'index' => 'let index = 0;', 'rules' => 'let rules = Rules::new();', 'category' => 'let category = Category::find_or_fail(1).await?;', 'env' => 'let env = laravel::config::Env::from_process();', 'now' => 'let now = laravel::now();', 'users' => 'let mut users = User::all().await?;', 'filesystems' => 'let mut filesystems = laravel::config::filesystems::Filesystems::from_env(&laravel::config::Env::from_process());', 'cache' => 'let mut cache = laravel::config::cache::Cache::from_env(&laravel::config::Env::from_process());', 'head' => 'let mut head = laravel::head::HeadConfig::default();', 'redis' => 'let mut redis = laravel::redis::default_connection()?;', 'role' => 'let role = Role::find_or_fail(1).await?;', 'video' => 'let video = Video::find_or_fail(1).await?;', 'project' => 'let project = Project::find_or_fail(1).await?;', 'comments' => 'let mut comments = Comment::all().await?;', 'name' => 'let name = "Taylor Otwell";', 'email' => 'let email = "taylor@laravel.com";', 'password' => 'let password = "password";', 'slug' => 'let slug = "hello-world";', 'tags' => 'let tags = Tag::all().await?;', 'database' => 'let mut database = laravel::config::database::Database::default();' ];
+	private const CONTEXT = [ 'terms' => 'let terms = "hello";', 'id' => 'let id = 1;', 'form' => 'let form = crate::sandbox::Form { email: user.email.clone(), password: "password".to_string(), remember: true, title: "Laravel".to_string() };', 'team' => 'let team = Team::find_or_fail(1).await?;', 'session' => 'let session = request.session()?;', 'rust' => 'let rust = Tag::find_or_fail(1).await?;', 'release' => 'let release = Tag::find_or_fail(2).await?;', 'total' => 'let total = order.total;', 'order_id' => 'let order_id = order.id;', 'import_id' => 'let import_id = 1;', 'jobs' => 'let jobs = [ImportCsv { import_id: 1, rows: 1..=100 }];', 'expense_id' => 'let expense_id = 1;', 'account_id' => 'let account_id = 1;', 'run_id' => 'let run_id = OnboardUser { user_id: user.id }.start().await?;', 'result' => 'let result = laravel::process::run(["git", "log", "-1", "--format=%h %s"]).await?;', 'server' => 'let server = laravel::process::Process::new(["node", "bootstrap/ssr/app.js"]).forever().start()?;', 'invoice' => 'let invoice = Invoice::find_or_fail(1).await?;', 'customer' => 'let customer = User::find_or_fail(1).await?;', 'profile' => 'let profile = social::User::from(social::User::fake("google-123").raw(json!({ "hd": "example.com", "company": "Laravel" })));', 'export_id' => 'let export_id = 42;', 'comment' => 'let comment = Comment::find_or_fail(1).await?;', 'photo' => 'let photo = Photo::find_or_fail(1).await?;', 'index' => 'let index = 0;', 'rules' => 'let rules = Rules::new();', 'category' => 'let category = Category::find_or_fail(1).await?;', 'env' => 'let env = laravel::config::Env::from_process();', 'now' => 'let now = laravel::now();', 'users' => 'let mut users = User::all().await?;', 'filesystems' => 'let mut filesystems = laravel::config::filesystems::Filesystems::from_env(&laravel::config::Env::from_process());', 'cache' => 'let mut cache = laravel::config::cache::Cache::from_env(&laravel::config::Env::from_process());', 'head' => 'let mut head = laravel::head::HeadConfig::default();', 'redis' => 'let mut redis = laravel::redis::default_connection()?;', 'role' => 'let role = Role::find_or_fail(1).await?;', 'video' => 'let video = Video::find_or_fail(1).await?;', 'project' => 'let project = Project::find_or_fail(1).await?;', 'comments' => 'let mut comments = Comment::all().await?;', 'name' => 'let name = "Taylor Otwell";', 'email' => 'let email = "taylor@laravel.com";', 'password' => 'let password = "password";', 'slug' => 'let slug = "hello-world";', 'tags' => 'let tags = Tag::all().await?;', 'database' => 'let mut database = laravel::config::database::Database::default();' ];
 
 	private const IMPORTS = [ 'use crate::mail::OrderShipped;' => [ 'named `new` found for struct `events::order_shipped::OrderShipped`', 'events::order_shipped::OrderShipped: laravel::mail::Mailable' ], 'use crate::services::Checkout;' => [ 'named `new` found for struct `workflows::checkout::Checkout`' ] ];
 
 	private const SERVICES = '` found for struct `laravel::Application`';
 
 	private const DUPLICATE = 'error[E0592]';
+
+	private const CONFLICT = '/conflicting implementations of trait `[^`]+` for type `(?:\w+::)*(\w+)`/';
 
 	private const HEADER = "#![allow(unused, dead_code)]\nuse laravel::prelude::*;\nuse crate::prelude::*;\n";
 
@@ -82,6 +84,12 @@ final class Rust
 	private const SERVER = 'http://127.0.0.1:8765';
 
 	private const EMPTY = [ '', '()', '""' ];
+
+	private const LITERAL = '/(?(DEFINE)(?<str>"(?:[^"\\\\]|\\\\.)*")(?<raw>r"[^"]*"|r#".*?"#)(?<chr>\'(?:[^\'\\\\]|\\\\(?:u\{[0-9a-fA-F]+\}|.))\')(?<num>-?\d[\d_]*(?:\.\d+)?)(?<item>(?&str)|(?&raw)|(?&chr)|(?&num)|true|false|(?&array)|(?&tuple))(?<array>(?:vec!)?\[\s*(?&item)(?:\s*,\s*(?&item))*\s*,?\s*\])(?<tuple>\(\s*(?&item)(?:\s*,\s*(?&item))+\s*,?\s*\))(?<member>(?&str)\s*:\s*(?&element))(?<element>(?&str)|(?&num)|true|false|null|\[\s*(?:(?&element)(?:\s*,\s*(?&element))*)?\s*,?\s*\]|\{\s*(?:(?&member)(?:\s*,\s*(?&member))*)?\s*,?\s*\}))\/\/[^\n]*|\/\*.*?\*\/|^\s*(?:#!?\[|use |const |static )[^\n]*|(?<!\w)b(?:(?&str)|(?&raw)|(?&chr))|(?<json>(?:serde_json::)?json!\(\s*(?&element)\s*\))|(?<![\w)\]!])(?<list>(?&array))(?!\s*=>)|\w+!\s*[(\[{]\s*(?&str)|(?<text>(?&str)|(?&raw))(?!\s*(?::(?!:)|=>))|(?&str)|(?&raw)|(?<char>(?&chr))(?!\s*=>)|(?<!\w)(?<!(?<!\.)\.)(?<!; )(?<number>(?:(?<=[(\[,=:{])-|(?<=[(\[,=:{] )-)?\d[\d_]*(?:\.\d+)?)(?!\w|\.[a-z_]|\s*=>)|(?<![\w.])(?<boolean>true|false)(?!\w|\s*=>)/ms';
+
+	private const KINDS = [ 'json', 'list', 'text', 'char', 'number', 'boolean' ];
+
+	private const EDITABLE = "        crate::sandbox::editable();\n";
 
 	private const REGISTRY_HEADER = "use std::future::Future;\nuse std::pin::Pin;\n\nuse laravel::db::AnyTransaction;\nuse laravel::prelude::*;\n\nuse crate::models::{Order, Podcast, Post, User};\n\n";
 
@@ -206,6 +214,34 @@ final class Rust
 	}
 
 
+	public static function values( string $code ) : array
+	{
+		$values = [ 'parts' => [], 'literals' => [] ];
+
+		$end = 0;
+
+		preg_match_all( self::LITERAL, $code, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL );
+
+		foreach( $matches as $match )
+		{
+			$kind = array_find( self::KINDS, static fn( string $kind ) : bool => isset( $match[ $kind ][ 0 ] ) );
+
+			if( $kind === null ) continue;
+
+			[ $literal, $offset ] = $match[ $kind ];
+
+			$values[ 'parts' ][] = substr( $code, $end, $offset - $end );
+			$values[ 'literals' ][] = $literal;
+
+			$end = $offset + strlen( $literal );
+		}
+
+		$values[ 'parts' ][] = substr( $code, $end );
+
+		return $values;
+	}
+
+
 	private function blocks() : array
 	{
 		$parser = new MarkdownParser( ( new Environment() )->addExtension( new CommonMarkCoreExtension() ) );
@@ -269,9 +305,33 @@ final class Rust
 			if( preg_match( "/cannot find value `{$value}`|expected value, found (?:module|macro) `{$value}`/", $messages ) ) return $value;
 		}
 
+		$shadow = preg_match( self::CONFLICT, $messages, $match ) ? $this->shadow( $match[ 1 ] ) : null;
+
+		if( $shadow !== null && ! isset( $context[ $shadow ] ) ) return $shadow;
+
 		foreach( array_diff_key( self::IMPORTS, $context ) as $import => $needles )
 		{
 			if( array_filter( $needles, static fn( string $needle ) : bool => str_contains( $messages, $needle ) ) !== [] ) return $import;
+		}
+
+		return null;
+	}
+
+	private function shadow( string $name ) : string | null
+	{
+		foreach( File::allFiles( base_path( 'bundles/rust/src' ) ) as $file )
+		{
+			if( str_starts_with( $file->getRelativePath(), 'snippets' ) ) continue;
+
+			$contents = $file->getContents();
+
+			if( ! preg_match( "/(?:^#\\[[^\n]*\\]\n)*^pub struct {$name}(?:;|\\([^\n]*\\);| \\{.*?^\\})/ms", $contents, $match ) ) continue;
+
+			preg_match_all( '/^use [^;]*;/m', $contents, $uses );
+
+			$module = 'shadow_' . strtolower( $name );
+
+			return "mod {$module} {\n    use super::*;\n" . implode( "\n", $uses[ 0 ] ) . "\n{$match[ 0 ]}\n}\nuse {$module}::{$name};";
 		}
 
 		return null;
@@ -463,16 +523,30 @@ final class Rust
 		$open = self::HEADER . self::OPEN . $context . ( $shape === 'app' ? "        use laravel::testing::prelude::*;\n        let app = crate::application::testing().try_create()?;\n        app.scope(async || -> laravel::Result<String> {\n" . self::FAKES : '' );
 		$close = $shape === 'app' ? "        }).await\n    })\n}\n" : "    })\n}\n";
 
-		$dumped = $this->dumped( $code );
-		$binding = $this->binding( $code );
-
-		return array_values( array_filter( [
+		$forms = fn( string $code, string $open ) : array => [
 			$shape === 'app' ? null : str_replace( 'laravel::Result<String>', 'laravel::Result<laravel::inertia::Page>', $open ) . "        Ok({\n{$code}\n        })\n{$close}",
-			$dumped === null ? null : "{$open}        let mut __output = String::new();\n{$dumped}\n        ;\n        Ok(__output)\n{$close}",
-			$binding === null ? null : "{$open}{$code}\n        ;\n        Ok(format!(\"{{$binding}:#?}\"))\n{$close}",
+			$this->dumped( $code ) === null ? null : "{$open}        let mut __output = String::new();\n{$this->dumped( $code )}\n        ;\n        Ok(__output)\n{$close}",
+			$this->binding( $code ) === null ? null : "{$open}{$code}\n        ;\n        Ok(format!(\"{{$this->binding( $code )}:#?}\"))\n{$close}",
 			"{$open}        async move {\n{$code}\n            ;\n            Ok::<(), laravel::Error>(())\n        }\n        .await?;\n        Ok(String::new())\n{$close}",
 			preg_match( self::RESULT, $code ) ? "{$open}        let __result: std::pin::Pin<Box<dyn std::future::Future<Output = laravel::Result<_>> + Send + '_>> = Box::pin(async move {\n{$code}\n        });\n        Ok(format!(\"{:#?}\", __result.await?))\n{$close}" : null
-		] ) );
+		];
+
+		$editable = $this->editable( $code );
+
+		if( $editable === $code ) return array_values( array_filter( $forms( $code, $open ) ) );
+
+		return array_values( array_filter( array_merge( ...array_map( null, $forms( $editable, $open . self::EDITABLE ), $forms( $code, $open ) ) ) ) );
+	}
+
+	private function editable( string $code ) : string
+	{
+		$values = self::values( $code );
+
+		$editable = '';
+
+		foreach( $values[ 'literals' ] as $index => $literal ) $editable .= $values[ 'parts' ][ $index ] . 'crate::sandbox::' . ( $literal[ 0 ] === '[' ? 'list' : 'value' ) . "({$index}, {$literal})";
+
+		return $editable . end( $values[ 'parts' ] );
 	}
 
 	private function errors( string $output ) : array
