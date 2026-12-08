@@ -73,7 +73,7 @@ if( ! icu ) throw new Error( 'Kandelo artifact not found : php icu.dat' );
 
 const fs = KandeloImageFs.create();
 
-fs.loadImage( bytes( resolveBinary( 'rootfs.vfs.zst' ) ) );
+fs.loadImage( bytes( resolveBinary( 'rootfs.kandelo-disk' ) ) );
 fs.setImageCapacity( CAPACITY );
 
 ensureDirRecursive( fs, dirname( INTL_PATH ) );

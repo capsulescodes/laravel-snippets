@@ -97,6 +97,18 @@ final class Rust
 
 	public function compile( Command $command ) : int
 	{
+		try
+		{
+			return $this->snippets( $command );
+		}
+		finally
+		{
+			File::deleteDirectory( base_path( 'bundles/rust/target' ) );
+		}
+	}
+
+	private function snippets( Command $command ) : int
+	{
 		$bundleDir = base_path( 'bundles/rust' );
 		$snippetsDir = "{$bundleDir}/src/snippets";
 

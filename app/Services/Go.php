@@ -86,6 +86,18 @@ final class Go
 
 	public function compile( Command $command ) : int
 	{
+		try
+		{
+			return $this->snippets( $command );
+		}
+		finally
+		{
+			File::deleteDirectory( storage_path( 'framework/cache/kandelo-go/gocache' ) );
+		}
+	}
+
+	private function snippets( Command $command ) : int
+	{
 		$bundleDir = base_path( 'bundles/go' );
 		$snippetsDir = "{$bundleDir}/snippets";
 		$toolchainDir = storage_path( 'framework/cache/kandelo-go' );

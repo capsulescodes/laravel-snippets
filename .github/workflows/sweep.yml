@@ -55,12 +55,12 @@ jobs :
         uses : actions/checkout@v5
         with :
           repository : Automattic/kandelo
-          ref : 30e7d7eef03864ee39b48c46b581c4491402d4f6
-          path : kandelo
+          ref : cb3466784f49b6f89106e8e942ed72839d898ce9
+          path : storage/framework/cache/kandelo
           sparse-checkout : host
 
       - name : Kandelo host install
-        working-directory : kandelo/host
+        working-directory : storage/framework/cache/kandelo/host
         run : npm install --omit=dev --ignore-scripts
 
       - name : Composer install
@@ -91,9 +91,30 @@ jobs :
           TORCHLIGHT_TOKEN: ${{ secrets.TORCHLIGHT_TOKEN }}
         run : |
           cp .env.example .env
-          sed -i 's|^KANDELO_PATH=.*|KANDELO_PATH=kandelo|' .env
+          sed -i 's|^KANDELO_PATH=.*|KANDELO_PATH=storage/framework/cache/kandelo|' .env
           sed -i "s|^TORCHLIGHT_TOKEN=.*|TORCHLIGHT_TOKEN=${TORCHLIGHT_TOKEN}|" .env
           php artisan key:generate
+
+      - name : Fetch latest snippet bundles
+        env :
+          GH_TOKEN : ${{ github.token }}
+        run : |
+          set -e
+          LATEST_RUN_ID=$(gh run list \
+            --workflow=build-bundles.yml \
+            --status=success \
+            --limit=1 \
+            --json databaseId \
+            --jq '.[0].databaseId // empty')
+          if [ -z "$LATEST_RUN_ID" ]; then
+            echo "::error::No successful build-bundles runs found — the images are missing."
+            exit 1
+          fi
+          echo "Downloading snippet-bundles from build-bundles run #$LATEST_RUN_ID"
+          gh run download "$LATEST_RUN_ID" \
+            --name snippet-bundles \
+            --dir binaries/ \
+            --repo "$GITHUB_REPOSITORY"
 
       - name : Fetch latest laravel docs markdown
         env :
