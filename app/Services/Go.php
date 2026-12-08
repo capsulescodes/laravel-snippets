@@ -32,9 +32,9 @@ final class Go
 
 	private const REFERENCE = '/(?<![\w.])([a-z]\w*)\.(?=[A-Za-z_])/';
 
-	private const CONTEXT = [ 'r' => 'r := scope.Request', 'ctx' => 'ctx := scope.Context', 'client' => 'client := scope.Client', 't' => 't := scope.T', 'cfg' => 'cfg := scope.Config', 'user' => 'user := scope.User', 'post' => 'post := scope.Post', 'order' => 'order := scope.Order', 'podcast' => 'podcast := scope.Podcast', 'comment' => 'comment := scope.Comment', 'photo' => 'photo := scope.Photo', 'invoice' => 'invoice := scope.Invoice', 'role' => 'role := scope.Role', 'tag' => 'tag := scope.Tag', 'video' => 'video := scope.Video', 'project' => 'project := scope.Project', 'form' => 'form := scope.Form', 'author' => 'author := scope.User', 'postIDs' => 'postIDs := []int64{1}', 'pattern' => 'pattern := "^taylor"', 'processes' => 'processes := scope.Processes', 'queued' => 'queued := scope.Queued', 'customer' => 'customer := scope.User', 'profile' => 'profile := scope.Profile', 'interaction' => 'interaction := scope.Interaction', 'emails' => 'emails := scope.Emails', 'sent' => 'sent := scope.Sent', 'texts' => 'texts := scope.Texts', 'broadcasts' => 'broadcasts := scope.Broadcasts', 'env' => 'env := config.ReadEnv(config.Root())', 'team' => 'team := scope.Team', 'now' => 'now := date.Now(scope.Context)', 'chicago' => 'chicago, _ := time.LoadLocation("America/Chicago")', 'q' => 'q := "laravel"', 'id' => 'id := int64(1)', 'terms' => 'terms := "laravel"', 'err' => "var err error\n\t_ = err", 'User' => 'type User = models.User', 'Post' => 'type Post = models.Post', 'Comment' => 'type Comment = models.Comment', 'Order' => 'type Order = models.Order', 'Podcast' => 'type Podcast = models.Podcast', 'Team' => 'type Team = models.Team', 'Role' => 'type Role = models.Role', 'UserRole' => 'type UserRole = models.UserRole', 'Tag' => 'type Tag = models.Tag', 'Video' => 'type Video = models.Video', 'Image' => 'type Image = models.Image', 'Profile' => 'type Profile = models.Profile', 'Subscriber' => 'type Subscriber = models.Subscriber', 'Environment' => 'type Environment = models.Environment', 'Deployment' => 'type Deployment = models.Deployment', 'ProcessPodcast' => 'type ProcessPodcast = jobs.ProcessPodcast' ];
+	private const CONTEXT = [ 'r' => 'r := scope.Request', 'ctx' => 'ctx := scope.Context', 'client' => 'client := scope.Client', 't' => 't := scope.T', 'cfg' => 'cfg := scope.Config', 'user' => 'user := scope.User', 'post' => 'post := scope.Post', 'order' => 'order := scope.Order', 'podcast' => 'podcast := scope.Podcast', 'comment' => 'comment := scope.Comment', 'photo' => 'photo := scope.Photo', 'invoice' => 'invoice := scope.Invoice', 'role' => 'role := scope.Role', 'tag' => 'tag := scope.Tag', 'video' => 'video := scope.Video', 'project' => 'project := scope.Project', 'form' => 'form := scope.Form', 'author' => 'author := scope.User', 'postIDs' => 'postIDs := []int64{1}', 'pattern' => 'pattern := "^taylor"', 'processes' => 'processes := scope.Processes', 'queued' => 'queued := scope.Queued', 'customer' => 'customer := scope.User', 'profile' => 'profile := scope.Profile', 'interaction' => 'interaction := scope.Interaction', 'emails' => 'emails := scope.Emails', 'sent' => 'sent := scope.Sent', 'texts' => 'texts := scope.Texts', 'broadcasts' => 'broadcasts := scope.Broadcasts', 'env' => 'env := config.ReadEnv(config.Root())', 'team' => 'team := scope.Team', 'now' => 'now := date.Now(scope.Context)', 'chicago' => 'chicago, _ := time.LoadLocation("America/Chicago")', 'q' => 'q := "laravel"', 'id' => 'id := int64(1)', 'users' => 'users := []models.User{scope.User}', 'm' => 'm := new(laravel.Middleware)', 'share' => 'share := func(r *web.Request) (inertia.Props, error) { return inertia.Props{}, nil }', 'invitation' => 'invitation := struct{ ID int64 }{ID: 7}', 'signature' => 'signature := "t=1700000000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd"', 'terms' => 'terms := "laravel"', 'err' => "var err error\n\t_ = err", 'User' => 'type User = models.User', 'Post' => 'type Post = models.Post', 'Comment' => 'type Comment = models.Comment', 'Order' => 'type Order = models.Order', 'Podcast' => 'type Podcast = models.Podcast', 'Team' => 'type Team = models.Team', 'Role' => 'type Role = models.Role', 'UserRole' => 'type UserRole = models.UserRole', 'Tag' => 'type Tag = models.Tag', 'Video' => 'type Video = models.Video', 'Image' => 'type Image = models.Image', 'Profile' => 'type Profile = models.Profile', 'Subscriber' => 'type Subscriber = models.Subscriber', 'Environment' => 'type Environment = models.Environment', 'Deployment' => 'type Deployment = models.Deployment', 'ProcessPodcast' => 'type ProcessPodcast = jobs.ProcessPodcast' ];
 
-	private const STATE = [ 'shape' => 'statements', 'context' => [], 'unused' => [], 'discards' => [], 'voids' => [], 'alternates' => [], 'skipped' => 0 ];
+	private const STATE = [ 'shape' => 'statements', 'context' => [], 'unused' => [], 'discards' => [], 'voids' => [], 'alternates' => [], 'types' => [], 'skipped' => 0 ];
 
 	private const SIGNATURE = "import sandbox \"app/sandbox\"\n%s\nfunc Snippet(scope sandbox.Scope) (string, error) {\n%s";
 
@@ -65,11 +65,21 @@ final class Go
 
 	private const SIGNATURE_ITEM = '/^func (\w+)\(([^)]*)\) ?([^{\n]*)\{$/m';
 
+	private const RECEIVER = '/^func \((?:\w+ )?\*?(\w+)\)/m';
+
 	private const STRUCT = '/^type (\w+) struct\b/m';
 
 	private const MODELS = [ 'User', 'Post', 'Order', 'Podcast', 'Comment', 'Photo', 'Invoice', 'Role', 'Tag', 'Video', 'Project', 'Team' ];
 
 	private const ARGUMENTS = [ '*web.Request' => 'scope.Request', 'context.Context' => 'scope.Context', '*config.Config' => 'scope.Config', 'testing.TB' => 'scope.T', 'int64' => '1', 'string' => '"laravel"' ];
+
+	private const VALUE = '/(?(DEFINE)(?<str>"(?:[^"\\\\\n]|\\\\.)*")(?<raw>`[^`]*`)(?<chr>\'(?:[^\'\\\\\n]|\\\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.))\')(?<num>-?\d[\d_]*(?:\.\d+)?)(?<type>(?:\[\]|\*)*(?:map\[(?&type)\](?&type)|interface\{\}|[A-Za-z_][\w.]*))(?<item>(?&str)|(?&raw)|(?&chr)|(?&num)|true|false|(?&array)|(?&dict)|(?&items)|(?&pairs))(?<items>\{\s*(?:(?&item)(?:\s*,\s*(?&item))*)?\s*,?\s*\})(?<pairs>\{\s*(?&str)\s*:\s*(?&item)(?:\s*,\s*(?&str)\s*:\s*(?&item))*\s*,?\s*\})(?<array>\[\](?&type)(?&items))(?<dict>map\[(?&type)\](?&type)(?:(?&pairs)|\{\s*\})))\/\/[^\n]*|\/\*.*?\*\/|^import (?:\((?:\n[^\n]*)*?\n\)|[^\n]*)|^\s*const (?:\((?:\n[^\n]*)*?\n\s*\)|[^\n]*)|(?<=[\w\]}*] )(?&raw)(?=\s*(?:\/\/[^\n]*)?$)|\[\d+\](?=[\w*\[])|(?<!&)(?<list>(?&array)|(?&dict))|(?<text>(?&str)|(?&raw))|(?<char>(?&chr))|(?<![\w.])(?<number>(?:(?<=[(\[,=:{])-|(?<=[(\[,=:{] )-)?\d[\d_]*(?:\.\d+)?)(?![\w.])|(?<![\w.])(?<boolean>true|false)(?!\w)/ms';
+
+	private const KINDS = [ 'list', 'text', 'char', 'number', 'boolean' ];
+
+	private const EDITABLE = "\t__sandbox.Editable()\n";
+
+	private const TYPES = [ '/^cannot use __sandbox\.Value\((\d+), .*\) \((?:value|constant)[^)]*\) as (.+?) value in /', '/^(?:default )?type \S+ of __sandbox\.Value\((\d+), .*\) does not match inferred type (.+?) for /', '/^invalid operation: __sandbox\.Value\((\d+), .* \(mismatched types .+? and (.+)\)$/', '/^invalid operation: .*__sandbox\.Value\((\d+), [^()]*\) \(mismatched types (.+?) and .+\)$/' ];
 
 	private const REGISTRY = "package snippets\n\nimport sandbox \"app/sandbox\"\n%s\nvar Run = map[string]func(sandbox.Scope) (string, error){\n%s}\n\nvar Defined = map[string]string{\n%s}\n\nvar Failed = map[string]string{\n%s}\n";
 
@@ -211,6 +221,34 @@ final class Go
 	}
 
 
+	public static function values( string $code ) : array
+	{
+		$values = [ 'parts' => [], 'literals' => [] ];
+
+		$end = 0;
+
+		preg_match_all( self::VALUE, $code, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL );
+
+		foreach( $matches as $match )
+		{
+			$kind = array_find( self::KINDS, static fn( string $kind ) : bool => isset( $match[ $kind ][ 0 ] ) );
+
+			if( $kind === null ) continue;
+
+			[ $literal, $offset ] = $match[ $kind ];
+
+			$values[ 'parts' ][] = substr( $code, $end, $offset - $end );
+			$values[ 'literals' ][] = $literal;
+
+			$end = $offset + strlen( $literal );
+		}
+
+		$values[ 'parts' ][] = substr( $code, $end );
+
+		return $values;
+	}
+
+
 	private function go( string $path, array $environment, array $arguments ) : ProcessResult
 	{
 		$toolchainDir = storage_path( 'framework/cache/kandelo-go' );
@@ -310,6 +348,11 @@ final class Go
 			if( $line !== null && preg_match( '/^declared and not used: (\w+)$/', $text, $match ) ) $next[ 'discards' ][ $line ][ $match[ 1 ] ] = true;
 
 			if( $line !== null && str_contains( $text, '(no value) used as value' ) ) $next[ 'voids' ][ $line ] = true;
+
+			foreach( self::TYPES as $pattern )
+			{
+				if( preg_match( $pattern, $text, $match ) && ! isset( $next[ 'types' ][ $match[ 1 ] ] ) ) $next[ 'types' ][ $match[ 1 ] ] = $match[ 2 ];
+			}
 		}
 
 		return $next === $state ? null : $next;
@@ -542,12 +585,70 @@ final class Go
 	{
 		$context = implode( '', array_map( static fn( string $name ) : string => "\t" . self::CONTEXT[ $name ] . "\n", array_keys( $state[ 'context' ] ) ) );
 
-		$imports = $this->imports( $context . $code, $packages, $state );
+		$embeds = $this->embeds( $code );
 
-		$aliases = implode( "\n", preg_grep( '/^\ttype /', explode( "\n", $context ) ) );
+		$imports = $this->imports( $context . implode( "\n", $embeds ) . $code, $packages, $state );
+
+		$aliases = implode( "\n", [ ...preg_grep( '/^\ttype /', explode( "\n", $context ) ), ...$embeds ] );
 
 		if( $this->isItems( $code ) ) return [ ...( $isRun ? $this->runs( $code, $imports . $aliases, $state[ 'discards' ] ) : [] ), ( preg_match( '/^\/\/go:build /m', $code ) ? '' : "//go:build items\n\n" ) . ( preg_match( '/^package \w+/m', $code ) ? '' : 'package ' . self::module( $code ) . "\n\n{$imports}{$aliases}\n" ) . $this->discarded( explode( "\n", $code ), $state[ 'discards' ] ) ];
 
+		$forms = $this->forms( $code, $imports, $context, $state );
+
+		$editable = $this->editable( $code, $state[ 'types' ] );
+
+		if( $state[ 'shape' ] !== 'statements' || $editable === $code ) return array_values( array_filter( $forms ) );
+
+		return array_values( array_filter( array_merge( ...array_map( null, $this->forms( $editable, self::SANDBOX . $this->imports( $context . $editable, $packages, $state ), $context . self::EDITABLE, $state ), $forms ) ) ) );
+	}
+
+	private function embeds( string $code ) : array
+	{
+		if( preg_match( '/^package \w+/m', $code ) ) return [];
+
+		preg_match_all( self::RECEIVER, $code, $receivers );
+
+		$types = $this->types();
+
+		$names = array_filter( array_unique( $receivers[ 1 ] ), static fn( string $name ) : bool => isset( $types[ $name ] ) && ! preg_match( "/^type {$name}\b/m", $code ) );
+
+		return array_map( static fn( string $name ) : string => "type {$name} struct{ {$types[ $name ]}.{$name} }", $names );
+	}
+
+	private function types() : array
+	{
+		return once( function() : array
+		{
+			$types = [];
+
+			foreach( File::allFiles( base_path( 'bundles/go' ) ) as $file )
+			{
+				if( $file->getExtension() !== 'go' || str_starts_with( $file->getRelativePath(), 'snippets' ) ) continue;
+
+				if( ! preg_match( '/^package (\w+)$/m', $file->getContents(), $package ) || $package[ 1 ] === 'main' ) continue;
+
+				preg_match_all( '/^type ([A-Z]\w*) /m', $file->getContents(), $names );
+
+				foreach( $names[ 1 ] as $name ) $types[ $name ] ??= $package[ 1 ];
+			}
+
+			return $types;
+		} );
+	}
+
+	private function editable( string $code, array $types ) : string
+	{
+		$values = self::values( $code );
+
+		$editable = '';
+
+		foreach( $values[ 'literals' ] as $index => $literal ) $editable .= $values[ 'parts' ][ $index ] . '__sandbox.Value' . ( isset( $types[ $index ] ) ? "[{$types[ $index ]}]" : '' ) . "({$index}, {$literal})";
+
+		return $editable . end( $values[ 'parts' ] );
+	}
+
+	private function forms( string $code, string $imports, string $context, array $state ) : array
+	{
 		preg_match_all( self::IMPORT, $code, $hoisted );
 
 		$lines = explode( "\n", rtrim( preg_replace_callback( self::IMPORT, static fn( array $match ) : string => str_repeat( "\n", substr_count( $match[ 0 ], "\n" ) ), $code ) ) );
@@ -565,7 +666,7 @@ final class Go
 		$dumped = $this->dumped( $lines, $state[ 'voids' ] );
 		$binding = $this->binding( $lines );
 
-		return array_values( array_filter( [
+		return [
 			$dumped === null ? null : "{$open}\t__output := scope.Output()\n" . $this->discarded( $dumped, $state[ 'discards' ] ) . "\n\treturn __output.String(), nil\n}\n",
 			$binding === null ? null : "{$open}{$body}\n\treturn scope.Output().Dump({$binding}).String(), nil\n}\n",
 			"{$open}\treturn scope.Output().Dump(func() (any, error) {\n{$body}\n\treturn nil, nil\n\t}()).String(), nil\n}\n",
@@ -573,7 +674,7 @@ final class Go
 			"{$open}\treturn scope.Output().Dump(func() any {\n{$body}\n\treturn nil\n\t}()).String(), nil\n}\n",
 			"{$open}\tvar _ struct {\n{$body}\n\t}\n\treturn \"\", nil\n}\n",
 			"{$open}\treturn scope.Output().Dump(map[string]any{\n{$body}\n\t}).String(), nil\n}\n"
-		] ) );
+		];
 	}
 
 	private function errors( string $output ) : array

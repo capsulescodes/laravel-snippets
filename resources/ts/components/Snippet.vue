@@ -242,7 +242,7 @@ function buildAddress() : string
 
 		if( index === values.literals.length ) break;
 
-		const value = parse( source, position );
+		const value = parse( source, position, props.language );
 
 		if( ! value ) throw new Error( 'Only the values of this block can change.' );
 
@@ -255,7 +255,7 @@ function buildAddress() : string
 
 	const encoded = JSON.stringify( edited );
 
-	if( encoded === JSON.stringify( values.literals.map( literal => parse( literal, 0 )?.[ 0 ] ) ) ) return props.code ?? '';
+	if( encoded === JSON.stringify( values.literals.map( literal => parse( literal, 0, props.language )?.[ 0 ] ) ) ) return props.code ?? '';
 
 	return `${props.code}?values=${Array.from( new TextEncoder().encode( encoded ), byte => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' )}`;
 }

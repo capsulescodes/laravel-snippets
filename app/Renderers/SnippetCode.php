@@ -41,7 +41,7 @@ final class SnippetCode implements NodeRendererInterface
 
 		if( $language === 'rust' ) return $this->snippet( [ 'language' => $language, 'code' => Rust::module( $node->getLiteral() ), 'codes' => $codes, 'values' => Rust::values( $node->getLiteral() ) ] );
 
-		if( $language === 'go' ) return $this->snippet( [ 'language' => $language, 'code' => Go::module( $node->getLiteral() ), 'codes' => $codes ] );
+		if( $language === 'go' ) return $this->snippet( [ 'language' => $language, 'code' => Go::module( $node->getLiteral() ), 'codes' => $codes, 'values' => Go::values( $node->getLiteral() ) ] );
 
 		$literal = $node->getLiteral();
 

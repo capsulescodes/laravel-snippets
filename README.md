@@ -86,6 +86,7 @@ composer dev
 
 - The upstream [`laravel/docs`](https://github.com/laravel/docs) and [`laravel/rust-framework`](https://github.com/laravel/rust-framework) markdown sources are rendered with [`league/commonmark`](https://commonmark.thephpleague.com) into an [Inertia](https://inertiajs.com) + [Vue](https://vuejs.org) application, styled with laravel.com's own compiled CSS.
 - A web worker bundled with [Vite](https://vite.dev) boots [Kandelo](https://github.com/Automattic/kandelo) with an image that holds PHP 8.5 and a Laravel 13 framework bundle, so `Illuminate\Support\Collection`, `dump()`, `Lang::get()` and friends resolve inside every snippet.
+- A PHP snippet can be edited freely. A Rust or Go snippet is already compiled, so only its values can be edited : a string, a number, a boolean or a list. The snippet then runs with the edited values.
 
 <br>
 

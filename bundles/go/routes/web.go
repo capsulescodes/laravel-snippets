@@ -3,23 +3,39 @@ package routes
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
 	"app/handlers/articles"
+	"app/handlers/avatars"
+	"app/handlers/cart"
+	"app/handlers/checkout"
 	"app/handlers/comments"
 	"app/handlers/dashboard"
+	"app/handlers/documents"
 	"app/handlers/greetings"
+	"app/handlers/invitations"
 	"app/handlers/invoices"
+	"app/handlers/orders"
 	"app/handlers/passwords"
 	"app/handlers/photos"
 	"app/handlers/posts"
 	"app/handlers/sessions"
+	"app/handlers/settings"
+	"app/handlers/signups"
 	"app/handlers/sociallogin"
+	"app/handlers/teapot"
+	"app/handlers/theme"
+	"app/handlers/tour"
 	"app/handlers/users"
 	"app/handlers/verification"
+	"app/handlers/webhooks"
+	"app/handlers/welcome"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", welcome.Show).Name("welcome")
+
 	route.Get("/dashboard", dashboard.Show).Name("dashboard")
 
 	route.Get("/articles/{category}", articles.Category).Name("articles.category")
@@ -44,6 +60,29 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Get("/invoices/{invoice}/download", invoices.Download).Name("invoices.download")
 	route.Get("/invoices/{invoice}/pay", invoices.Pay).Name("invoices.pay")
+
+	route.Post("/orders", orders.Store).Name("orders.store")
+	route.Get("/orders/{order}", orders.Show).Name("orders.show")
+
+	route.Post("/invitations", invitations.Store).Name("invitations.store")
+	route.Get("/invitations/{invitation}", invitations.Accept).Name("invitations.accept").
+		Middleware(middleware.ValidateSignature{})
+
+	route.Post("/cart", cart.Store).Name("cart.store")
+	route.Post("/checkout", checkout.Store).Name("checkout.store")
+
+	route.Post("/profile/avatar", avatars.Update).Name("avatars.update")
+	route.Post("/documents", documents.Store).Name("documents.store")
+
+	route.Post("/sign-up", signups.Store).Name("signups.store")
+	route.Post("/settings/password", settings.Password).Name("settings.password")
+
+	route.Post("/theme", theme.Store).Name("theme.store")
+	route.Post("/tour/dismiss", tour.Dismiss).Name("tour.dismiss")
+
+	route.Post("/webhooks/stripe", webhooks.Stripe).Name("webhooks.stripe")
+
+	route.Get("/custom", teapot.Show).Name("teapot")
 
 	route.Get("/users", users.Index).Name("users.index")
 	route.Post("/users", users.Store).Name("users.store")

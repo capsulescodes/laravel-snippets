@@ -13,6 +13,7 @@ func createOrdersTable(ctx context.Context) error {
 		table.String("email").Default("")
 		table.BigInteger("total")
 		table.String("status").Default("pending")
+		table.Text("legacy_notes").Nullable()
 		table.Timestamps()
 	})
 }

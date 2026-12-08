@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
+	"go.laravel.com/db"
 	"go.laravel.com/feature"
 	"go.laravel.com/mail"
 )
@@ -20,6 +21,10 @@ type User struct {
 	RememberToken   *string                  `json:"-"`
 	Phone           string                   `json:"phone" db:",default"`
 	TeamID          int64                    `json:"team_id" db:",default"`
+	Votes           int64                    `json:"votes" db:",default"`
+	Active          bool                     `json:"active" db:",default"`
+	Banned          bool                     `json:"banned" db:",default"`
+	Preferences     db.JSON[map[string]any]  `json:"preferences" db:",default"`
 	IsAdmin         bool                     `json:"is_admin" db:",default"`
 	IsStaff         bool                     `json:"is_staff" db:",default"`
 	IsPremium       bool                     `json:"is_premium" db:",default"`

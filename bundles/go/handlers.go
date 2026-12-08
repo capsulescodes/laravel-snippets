@@ -32,6 +32,8 @@ import (
 func run(r *web.Request) (response *web.Response) {
 	name := r.PathValue("snippet")
 
+	sandbox.Values(r.URL.Query().Get("values"))
+
 	if output, ok := snippets.Defined[name]; ok {
 		return web.Text(output)
 	}
@@ -80,6 +82,10 @@ func run(r *web.Request) (response *web.Response) {
 	}
 
 	result := client.Get("/snippet")
+
+	if refusal := sandbox.Refusal(); refusal != "" {
+		return text(refusal, http.StatusUnprocessableEntity)
+	}
 
 	return text(result.Body, result.Status)
 }

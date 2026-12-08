@@ -61,19 +61,29 @@ function sequence( source : string, position : number, close : string, entry : (
 }
 
 
-function pair( source : string, position : number ) : Parsed
+function pair( source : string, position : number, language : string ) : Parsed
 {
 	const key = source[ position ] === '"' ? quoted( source, position, '"' ) : null;
 
 	if( ! key || source[ skip( source, key[ 1 ] ) ] !== ':' ) return null;
 
-	const value = parse( source, skip( source, key[ 1 ] ) + 1 );
+	const value = parse( source, skip( source, key[ 1 ] ) + 1, language );
 
 	return value && [ [ key[ 0 ], value[ 0 ] ], value[ 1 ] ];
 }
 
 
-export function parse( source : string, position : number ) : Parsed
+function braces( source : string, position : number, language : string, isList : boolean ) : Parsed
+{
+	if( isList ) return sequence( source, position, '}', entry => parse( source, entry, language ) );
+
+	const pairs = sequence( source, position, '}', entry => pair( source, entry, language ) );
+
+	return pairs && [ Object.fromEntries( pairs[ 0 ] as [ string, unknown ][] ), pairs[ 1 ] ];
+}
+
+
+export function parse( source : string, position : number, language : string ) : Parsed
 {
 	position = skip( source, position );
 
@@ -83,14 +93,18 @@ export function parse( source : string, position : number ) : Parsed
 
 	if( macro )
 	{
-		const value = parse( source, position + macro[ 0 ].length );
+		const value = parse( source, position + macro[ 0 ].length, language );
 
 		return value && source[ skip( source, value[ 1 ] ) ] === ')' ? [ value[ 0 ], skip( source, value[ 1 ] ) + 1 ] : null;
 	}
 
-	const raw = rest.match( /^r(#*)"([\s\S]*?)"\1/ );
+	const raw = rest.match( /^r(#*)"([\s\S]*?)"\1|^`([^`]*)`/ );
 
-	if( raw ) return [ raw[ 2 ], position + raw[ 0 ].length ];
+	if( raw ) return [ raw[ 2 ] ?? raw[ 3 ], position + raw[ 0 ].length ];
+
+	const composite = language === 'go' ? rest.match( /^(\[\]|map\[)(?:interface\{\}|[\w.\[\]*])*\{/ ) : null;
+
+	if( composite ) return braces( source, position + composite[ 0 ].length, language, composite[ 1 ] === '[]' );
 
 	const word = rest.match( /^(?:true|false|null)\b/ );
 
@@ -102,17 +116,17 @@ export function parse( source : string, position : number ) : Parsed
 
 	if( source[ position ] === '"' ) return quoted( source, position, '"' );
 
-	if( source[ position ] === "'" ) return quoted( source, position, "'" );
+	const character = source[ position ] === "'" ? quoted( source, position, "'" ) : null;
 
-	if( rest.startsWith( 'vec![' ) ) return sequence( source, position + 5, ']', entry => parse( source, entry ) );
+	if( character ) return language === 'go' ? [ ( character[ 0 ] as string ).codePointAt( 0 ), character[ 1 ] ] : character;
 
-	if( source[ position ] === '[' ) return sequence( source, position + 1, ']', entry => parse( source, entry ) );
+	if( rest.startsWith( 'vec![' ) ) return sequence( source, position + 5, ']', entry => parse( source, entry, language ) );
 
-	if( source[ position ] === '(' ) return sequence( source, position + 1, ')', entry => parse( source, entry ) );
+	if( source[ position ] === '[' ) return sequence( source, position + 1, ']', entry => parse( source, entry, language ) );
+
+	if( source[ position ] === '(' ) return sequence( source, position + 1, ')', entry => parse( source, entry, language ) );
 
 	if( source[ position ] !== '{' ) return null;
 
-	const pairs = sequence( source, position + 1, '}', entry => pair( source, entry ) );
-
-	return pairs && [ Object.fromEntries( pairs[ 0 ] as [ string, unknown ][] ), pairs[ 1 ] ];
+	return braces( source, position + 1, language, language === 'go' && ! pair( source, skip( source, position + 1 ), language ) );
 }

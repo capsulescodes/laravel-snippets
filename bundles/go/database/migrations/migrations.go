@@ -1,6 +1,11 @@
 package migrations
 
-import "go.laravel.com/db"
+import (
+	"go.laravel.com/cache"
+	"go.laravel.com/db"
+	"go.laravel.com/queue"
+	"go.laravel.com/session"
+)
 
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
@@ -37,4 +42,15 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000031_create_recent_users_table", Run: createRecentUsersTable},
 	{Name: "0001_01_01_000032_create_activities_table", Run: createActivitiesTable},
 	{Name: "0001_01_01_000033_create_documents_table", Run: createDocumentsTable},
+	{Name: "0001_01_01_000034_create_accounts_table", Run: createAccountsTable},
+	{Name: "0001_01_01_000035_create_notes_table", Run: createNotesTable},
+	{Name: "0001_01_01_000036_create_logins_table", Run: createLoginsTable},
+	{Name: "0001_01_01_000037_create_refunds_table", Run: createRefundsTable},
+	{Name: "0001_01_01_000038_create_players_table", Run: createPlayersTable},
+	{Name: "0001_01_01_000039_create_archived_users_table", Run: createArchivedUsersTable},
+	{Name: "0001_01_01_000040_create_page_views_table", Run: createPageViewsTable},
+	{Name: "0001_01_01_000041_create_exports_table", Run: createExportsTable},
+	{Name: "0001_01_01_000042_create_cache_table", Run: cache.CreateTables},
+	{Name: "0001_01_01_000043_create_jobs_table", Run: queue.CreateTables},
+	{Name: "0001_01_01_000044_create_sessions_table", Run: session.CreateTable},
 }
