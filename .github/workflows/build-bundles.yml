@@ -1,0 +1,241 @@
+name : Build snippet bundles
+
+on :
+  push :
+    branches : [main]
+    paths :
+      - '.github/workflows/build-bundles.yml'
+      - 'app/Console/Commands/BundleBuildCommand.php'
+      - 'app/Console/Commands/SnippetCompileCommand.php'
+      - 'app/Services/Go.php'
+      - 'app/Services/Rust.php'
+      - 'bundles/**'
+      - 'resources/ts/builders/**'
+  workflow_run :
+    workflows :
+      - 'Sync laravel docs markdown'
+    types : [completed]
+  workflow_dispatch :
+
+permissions :
+  contents : write
+  actions : read
+
+concurrency :
+  group : build-bundles
+  cancel-in-progress : false
+
+env :
+  KANDELO_REF : cb3466784f49b6f89106e8e942ed72839d898ce9
+
+jobs :
+  kandelo :
+    if : ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on : ubuntu-24.04-arm
+    timeout-minutes : 360
+    steps :
+      - name : Find Kandelo release
+        id : release
+        env :
+          GH_TOKEN : ${{ github.token }}
+        run : |
+          if gh release view "kandelo-$KANDELO_REF" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name : Free disk space
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        run : sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name : Checkout Kandelo
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        uses : actions/checkout@v5
+        with :
+          repository : Automattic/kandelo
+          ref : ${{ env.KANDELO_REF }}
+
+      - name : Checkout Kandelo submodules
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        run : git submodule update --init --depth 1 libc/musl sdk/rust/libc-upstream
+
+      - name : Setup Nix
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        uses : ./.github/actions/setup-nix
+
+      - name : Provide the native compiler
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        run : |
+          printf '#!/bin/sh\nexec clang "$@"\n' > scripts/bin/gcc
+          chmod +x scripts/bin/gcc
+
+      - name : Build Nix dev shell cache
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        run : |
+          shell=$(nix build --no-link --print-out-paths ".#devShells.$(uname -m)-linux.default")
+          nix path-info --recursive --sigs "$shell" | grep -v -e 'cache.nixos.org-1:' -e "^$shell" | grep -o '^/nix/store/[^[:space:]]*' | xargs nix copy --to "file://$RUNNER_TEMP/nix-cache?compression=zstd"
+          tar -cf "$RUNNER_TEMP/nix-cache.tar" -C "$RUNNER_TEMP" nix-cache
+
+      - name : Build Kandelo
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        run : ./run.sh build kernel sysroot sdk host rootfs php
+
+      - name : Publish Kandelo release
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        env :
+          GH_TOKEN : ${{ github.token }}
+        run : |
+          tar --zstd -cf kandelo.tar.zst local-binaries sysroot host/wasm
+          gh release create "kandelo-$KANDELO_REF" kandelo.tar.zst "$RUNNER_TEMP/nix-cache.tar" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Kandelo ${KANDELO_REF::9}" \
+            --notes "Kandelo build outputs and Nix dev shell cache for the snippet bundles, built from Automattic/kandelo@$KANDELO_REF." \
+            --prerelease \
+            --latest=false
+
+  bundles :
+    needs : kandelo
+    runs-on : ubuntu-24.04-arm
+    timeout-minutes : 360
+    strategy :
+      fail-fast : false
+      matrix :
+        language : [php, rust, go]
+    steps :
+      - name : Checkout
+        uses : actions/checkout@v5
+
+      - name : Setup PHP 8.5
+        uses : shivammathur/setup-php@v2
+        with :
+          php-version : '8.5'
+          extensions : mbstring, intl, xml, zip, dom
+          coverage : none
+          tools : composer:v2
+
+      - name : Setup Node 24
+        uses : actions/setup-node@v5
+        with :
+          node-version : '24'
+          cache : npm
+          cache-dependency-path : package.json
+
+      - name : Composer install
+        run : composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name : NPM install
+        run : npm install
+
+      - name : Prepare Laravel environment
+        run : |
+          cp .env.example .env
+          sed -i 's|^KANDELO_PATH=.*|KANDELO_PATH=storage/framework/cache/kandelo|' .env
+          php artisan key:generate
+
+      - name : Fetch latest laravel docs markdown
+        env :
+          GH_TOKEN : ${{ github.token }}
+        run : |
+          set -e
+          mkdir -p resources/markdown
+          LATEST_RUN_ID=$(gh run list \
+            --workflow=sync-docs.yml \
+            --status=success \
+            --limit=1 \
+            --json databaseId \
+            --jq '.[0].databaseId // empty')
+          if [ -n "$LATEST_RUN_ID" ]; then
+            echo "Downloading laravel-docs-markdown from sync-docs run #$LATEST_RUN_ID"
+            TMPDIR=$(mktemp -d)
+            trap 'rm -rf "$TMPDIR"' EXIT
+            if gh run download "$LATEST_RUN_ID" \
+                --name laravel-docs-markdown \
+                --dir "$TMPDIR" \
+                --repo "$GITHUB_REPOSITORY"; then
+              cp -fR "$TMPDIR"/. resources/markdown/
+            fi
+          fi
+          if [ -z "$(ls resources/markdown/rust/0.x/*.md 2>/dev/null)" ] || [ -z "$(ls resources/markdown/go/0.x/*.md 2>/dev/null)" ]; then
+            echo "No markdown artifact available — fetching the corpus from upstream via sync:docs."
+            php artisan sync:docs
+          fi
+
+      - name : Cache snippet bundle
+        id : bundle
+        uses : actions/cache@v5
+        with :
+          path : binaries
+          key : bundle-${{ matrix.language }}-${{ hashFiles( '.github/workflows/build-bundles.yml', 'app/Console/Commands/BundleBuildCommand.php', 'app/Console/Commands/SnippetCompileCommand.php', 'app/Services/Go.php', 'app/Services/Rust.php', format( 'bundles/{0}/**', matrix.language ), format( 'resources/markdown/{0}/**', matrix.language ), format( 'resources/ts/builders/{0}.ts', matrix.language ) ) }}
+
+      - name : Free disk space
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        run : sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name : Checkout Kandelo
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        uses : actions/checkout@v5
+        with :
+          repository : Automattic/kandelo
+          ref : ${{ env.KANDELO_REF }}
+          path : storage/framework/cache/kandelo
+
+      - name : Checkout Kandelo Rust libc
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        working-directory : storage/framework/cache/kandelo
+        run : git submodule update --init --depth 1 sdk/rust/libc-upstream
+
+      - name : Kandelo host install
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        working-directory : storage/framework/cache/kandelo/host
+        run : npm install --omit=dev --ignore-scripts
+
+      - name : Fetch Kandelo release
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        env :
+          GH_TOKEN : ${{ github.token }}
+        run : |
+          gh release download "kandelo-$KANDELO_REF" --pattern kandelo.tar.zst --repo "$GITHUB_REPOSITORY"
+          tar --zstd -xf kandelo.tar.zst -C storage/framework/cache/kandelo
+          rm kandelo.tar.zst
+
+      - name : Fetch Nix dev shell cache
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        env :
+          GH_TOKEN : ${{ github.token }}
+        run : |
+          gh release download "kandelo-$KANDELO_REF" --pattern nix-cache.tar --repo "$GITHUB_REPOSITORY"
+          tar -xf nix-cache.tar -C "$RUNNER_TEMP"
+          rm nix-cache.tar
+          echo "NIX_CONFIG=extra-substituters = file://$RUNNER_TEMP/nix-cache?trusted=1" >> "$GITHUB_ENV"
+
+      - name : Setup Nix
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        uses : ./storage/framework/cache/kandelo/.github/actions/setup-nix
+
+      - name : Build Kandelo SDK driver
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' && matrix.language != 'php' }}
+        working-directory : storage/framework/cache/kandelo
+        run : scripts/dev-shell.sh bash scripts/build-kandelo-cc.sh --if-stale
+
+      - name : Build snippet bundle
+        if : ${{ steps.bundle.outputs.cache-hit != 'true' }}
+        run : php artisan bundle:build ${{ matrix.language }}
+
+      - name : Upload snippet-bundle artifact
+        uses : actions/upload-artifact@v7
+        with :
+          name : snippet-bundle-${{ matrix.language }}
+          path : binaries
+          retention-days : 1
+          if-no-files-found : error
+
+  artifact :
+    needs : bundles
+    runs-on : ubuntu-24.04-arm
+    steps :
+      - name : Merge snippet-bundles artifact
+        uses : actions/upload-artifact/merge@v7
+        with :
+          name : snippet-bundles
+          pattern : snippet-bundle-*
+          delete-merged : true
+          retention-days : 90

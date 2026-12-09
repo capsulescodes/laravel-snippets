@@ -61,9 +61,9 @@ const { tryResolveBinary } = await import( `${KANDELO}/host/src/binary-resolver.
 const { KandeloImageFs } = await import( `${KANDELO}/images/vfs/lib/kandelo-image-fs.ts` );
 const { ensureDirRecursive, writeVfsBinary } = await import( `${KANDELO}/host/src/vfs/image-helpers.ts` );
 
-const rootfs = tryResolveBinary( 'rootfs.vfs.zst' );
+const rootfs = tryResolveBinary( 'rootfs.kandelo-disk' );
 
-if( ! rootfs ) throw new Error( 'Kandelo artifact not found : rootfs.vfs.zst' );
+if( ! rootfs ) throw new Error( 'Kandelo artifact not found : rootfs.kandelo-disk' );
 
 const fs = KandeloImageFs.create();
 
@@ -81,5 +81,7 @@ writeVfsBinary( fs, '/bundle/resources/views/app.html', new Uint8Array( readFile
 const image = zstdCompressSync( await fs.saveImage() );
 
 writeFileSync( IMAGE, image );
+
+rmSync( join( BUNDLE, 'target' ), { recursive : true, force : true } );
 
 console.log( `[ rust ] wrote ${IMAGE} [ ${( image.byteLength / 1024 / 1024 ).toFixed( 2 )} MB ]` );
