@@ -68,6 +68,13 @@ jobs :
           printf '#!/bin/sh\nexec clang "$@"\n' > scripts/bin/gcc
           chmod +x scripts/bin/gcc
 
+      - name : Build Nix dev shell cache
+        if : ${{ steps.release.outputs.exists != 'true' }}
+        run : |
+          shell=$(nix build --no-link --print-out-paths ".#devShells.$(uname -m)-linux.default")
+          nix path-info --recursive --sigs "$shell" | grep -v -e 'cache.nixos.org-1:' -e "^$shell" | grep -o '^/nix/store/[^[:space:]]*' | xargs nix copy --to "file://$RUNNER_TEMP/nix-cache?compression=zstd"
+          tar -cf "$RUNNER_TEMP/nix-cache.tar" -C "$RUNNER_TEMP" nix-cache
+
       - name : Build Kandelo
         if : ${{ steps.release.outputs.exists != 'true' }}
         run : ./run.sh build kernel sysroot sdk host rootfs php
@@ -78,10 +85,7 @@ jobs :
           GH_TOKEN : ${{ github.token }}
         run : |
           tar --zstd -cf kandelo.tar.zst local-binaries sysroot host/wasm
-          shell=$(nix build --no-link --print-out-paths ".#devShells.$(uname -m)-linux.default")
-          nix path-info --recursive --sigs "$shell" | grep -v -e 'cache.nixos.org-1:' -e "^$shell" | cut -d ' ' -f 1 | xargs nix copy --to "file://$RUNNER_TEMP/nix-cache?compression=zstd"
-          tar -cf nix-cache.tar -C "$RUNNER_TEMP" nix-cache
-          gh release create "kandelo-$KANDELO_REF" kandelo.tar.zst nix-cache.tar \
+          gh release create "kandelo-$KANDELO_REF" kandelo.tar.zst "$RUNNER_TEMP/nix-cache.tar" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Kandelo ${KANDELO_REF::9}" \
             --notes "Kandelo build outputs and Nix dev shell cache for the snippet bundles, built from Automattic/kandelo@$KANDELO_REF." \
